@@ -1,7 +1,6 @@
 <script setup>
   import { ref, onMounted } from 'vue';
-
-  const baseURL = import.meta.env.VITE_API_URL || '/api';
+  import { api } from '@/api/client';
 
   const emit = defineEmits(['device-selected']);
 
@@ -25,17 +24,7 @@
     error.value = null;
 
     try {
-      const response = await fetch(`${baseURL}/device`, {
-        headers: {
-          Authorization: 'Bearer ' + localStorage.getItem('token'),
-        },
-      });
-
-      if (!response.ok) {
-        throw new Error(`HTTP error: ${response.status}`);
-      }
-
-      const data = await response.json();
+      const data = await api.getDevices();
       devices.value = data.devices;
 
       if (devices.value.length === 1) {

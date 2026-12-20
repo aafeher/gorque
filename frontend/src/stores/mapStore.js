@@ -1,9 +1,8 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
+import { api } from '@/api/client';
 
 export const useMapStore = defineStore('map', () => {
-  const baseURL = import.meta.env.VITE_API_URL || '/api';
-
   const dataMap = ref({ center: [0.0, 0.0], coords: [], data: {} });
   const initialized = ref(false);
   const loading = ref(false);
@@ -26,20 +25,7 @@ export const useMapStore = defineStore('map', () => {
     error.value = null;
 
     try {
-      const response = await fetch(
-        `${baseURL}/data?device-id=${deviceId}&session-id=${sessionId}`,
-        {
-          headers: {
-            Authorization: 'Bearer ' + localStorage.getItem('token'),
-          },
-        }
-      );
-
-      if (!response.ok) {
-        throw new Error(`HTTP error: ${response.status}`);
-      }
-
-      const data = await response.json();
+      const data = await api.getSessionData(deviceId, sessionId);
       dataMap.value = data;
       currentDeviceId.value = deviceId;
       currentSessionId.value = sessionId;

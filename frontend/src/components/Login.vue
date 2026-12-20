@@ -1,8 +1,7 @@
 <script setup>
   import { ref } from 'vue';
   import { useRouter } from 'vue-router';
-
-  const baseURL = import.meta.env.VITE_API_URL || '/api';
+  import { api, authToken } from '@/api/client';
 
   const email = ref('');
   const password = ref('');
@@ -11,19 +10,10 @@
 
   async function login() {
     try {
-      const res = await fetch(`${baseURL}/auth/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: email.value, password: password.value }),
-      });
-      const data = await res.json();
-      if (res.ok) {
-        localStorage.setItem('token', data.token);
-        emit('authenticated');
-        await router.push('/');
-      } else {
-        alert(data.error);
-      }
+      const data = await api.login(email.value, password.value);
+      authToken.set(data.token);
+      emit('authenticated');
+      await router.push('/');
     } catch (err) {
       alert(err.message);
     }

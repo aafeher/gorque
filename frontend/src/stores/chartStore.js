@@ -1,9 +1,8 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
+import { api } from '@/api/client';
 
 export const useChartStore = defineStore('chart', () => {
-  const baseURL = import.meta.env.VITE_API_URL || '/api';
-
   const chartData = ref({});
   const initialized = ref(false);
   const loading = ref(false);
@@ -157,17 +156,7 @@ export const useChartStore = defineStore('chart', () => {
     configError.value = null;
 
     try {
-      const response = await fetch(`${baseURL}/configuration`, {
-        headers: {
-          Authorization: 'Bearer ' + localStorage.getItem('token'),
-        },
-      });
-
-      if (!response.ok) {
-        throw new Error(`HTTP error when fetching chart configurations: ${response.status}`);
-      }
-
-      const data = await response.json();
+      const data = await api.getConfiguration();
       console.log('Configuration API response:', data);
 
       if (data && data.configuration && Array.isArray(data.configuration.charts)) {
@@ -201,20 +190,7 @@ export const useChartStore = defineStore('chart', () => {
     try {
       await fetchChartConfigurations(deviceId, sessionId);
 
-      const response = await fetch(
-        `${baseURL}/data?device-id=${deviceId}&session-id=${sessionId}`,
-        {
-          headers: {
-            Authorization: 'Bearer ' + localStorage.getItem('token'),
-          },
-        }
-      );
-
-      if (!response.ok) {
-        throw new Error(`HTTP error: ${response.status}`);
-      }
-
-      const data = await response.json();
+      const data = await api.getSessionData(deviceId, sessionId);
       console.log('Chart data response:', data);
 
       if (data && data.data) {

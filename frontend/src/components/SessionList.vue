@@ -1,8 +1,7 @@
 <script setup>
   import { ref, watch, onMounted } from 'vue';
   import { formatDate, formatTime } from '@/utils/time-utils';
-
-  const baseURL = import.meta.env.VITE_API_URL || '/api';
+  import { api } from '@/api/client';
 
   const props = defineProps({
     selectedDeviceId: {
@@ -30,17 +29,7 @@
     error.value = null;
 
     try {
-      const response = await fetch(`${baseURL}/session?device-id=${props.selectedDeviceId}`, {
-        headers: {
-          Authorization: 'Bearer ' + localStorage.getItem('token'),
-        },
-      });
-
-      if (!response.ok) {
-        throw new Error(`HTTP error: ${response.status}`);
-      }
-
-      const data = await response.json();
+      const data = await api.getSessions(props.selectedDeviceId);
       sessions.value = data.sessions;
     } catch (err) {
       error.value = err.message;

@@ -1,9 +1,10 @@
 <script setup>
   import { ref, onMounted } from 'vue';
   import { useRouter } from 'vue-router';
+  import { api, authToken } from '@/api/client';
 
   const router = useRouter();
-  const token = ref(localStorage.getItem('token'));
+  const token = ref(authToken.get());
   const isDarkMode = ref(localStorage.getItem('darkMode') === 'true');
 
   function toggleDarkMode() {
@@ -21,11 +22,11 @@
   }
 
   function handleAuthenticated() {
-    token.value = localStorage.getItem('token');
+    token.value = authToken.get();
   }
 
   function logout() {
-    localStorage.removeItem('token');
+    authToken.clear();
     token.value = null;
     router.push('/login');
   }
@@ -33,22 +34,11 @@
   onMounted(() => {
     updateTheme();
 
-    const currentToken = localStorage.getItem('token');
-    if (currentToken) {
-      let baseURL = import.meta.env.VITE_API_URL || '/api';
-      fetch(`${baseURL}/refresh`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${currentToken}`,
-        },
-      })
-        .then((res) => {
-          if (!res.ok) throw new Error('Error refreshing token');
-          return res.json();
-        })
+    if (authToken.get()) {
+      api
+        .refreshToken()
         .then((data) => {
-          localStorage.setItem('token', data.token);
+          authToken.set(data.token);
           token.value = data.token;
         })
         .catch(() => {

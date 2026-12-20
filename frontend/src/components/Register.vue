@@ -1,8 +1,7 @@
 <script setup>
   import { ref } from 'vue';
   import { useRouter } from 'vue-router';
-
-  const baseURL = import.meta.env.VITE_API_URL || '/api';
+  import { api } from '@/api/client';
 
   const email = ref('');
   const password = ref('');
@@ -10,18 +9,9 @@
 
   async function register() {
     try {
-      const res = await fetch(`${baseURL}/auth/register`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: email.value, password: password.value }),
-      });
-      const data = await res.json();
-      if (res.ok) {
-        alert('Registration successful, please log in now.');
-        await router.push('/login');
-      } else {
-        alert(data.error);
-      }
+      await api.register(email.value, password.value);
+      alert('Registration successful, please log in now.');
+      await router.push('/login');
     } catch (err) {
       alert(err.message);
     }

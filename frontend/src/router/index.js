@@ -3,6 +3,7 @@ import Login from '../components/Login.vue';
 import Register from '../components/Register.vue';
 import Home from '../components/Home.vue';
 import Profile from '../components/Profile.vue';
+import { authToken } from '@/api/client';
 
 const routes = [
   { path: '/login', component: Login, meta: { requiresGuest: true } },
@@ -27,7 +28,7 @@ const router = createRouter({
 });
 
 router.beforeEach((to, from, next) => {
-  const isLoggedIn = !!localStorage.getItem('token');
+  const isLoggedIn = !!authToken.get();
   if (to.meta.requiresAuth && !isLoggedIn) {
     next('/login');
   } else {

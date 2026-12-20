@@ -1,0 +1,81 @@
+// The one place that talks to the gorque backend: base URL, token, JSON and errors.
+
+const baseURL = import.meta.env.VITE_API_URL || '/api';
+const TOKEN_KEY = 'token';
+
+export const authToken = {
+  get: () => localStorage.getItem(TOKEN_KEY),
+  set: (token) => localStorage.setItem(TOKEN_KEY, token),
+  clear: () => localStorage.removeItem(TOKEN_KEY),
+};
+
+export class ApiError extends Error {
+  constructor(message, status, data) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.data = data;
+  }
+}
+
+function buildURL(path, query) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query || {})) {
+    if (value !== undefined && value !== null) params.append(key, value);
+  }
+  const qs = params.toString();
+  return `${baseURL}${path}${qs ? `?${qs}` : ''}`;
+}
+
+async function readBody(response) {
+  const text = await response.text();
+  if (!text) return null;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
+}
+
+// Resolves with the parsed response body. Rejects with ApiError when the server
+// answers with a non-2xx status (message: the server's `error` field when it sends one),
+// and with the fetch error itself when the request cannot be made at all.
+export async function request(path, { method = 'GET', query, body, auth = true, signal } = {}) {
+  const headers = {};
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  const token = auth ? authToken.get() : null;
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const response = await fetch(buildURL(path, query), {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal,
+  });
+  const data = await readBody(response);
+
+  if (!response.ok) {
+    const serverMessage = data && typeof data === 'object' ? data.error : null;
+    throw new ApiError(serverMessage || `HTTP error: ${response.status}`, response.status, data);
+  }
+  return data;
+}
+
+export const api = {
+  login: (email, password) =>
+    request('/auth/login', { method: 'POST', body: { email, password }, auth: false }),
+  register: (email, password) =>
+    request('/auth/register', { method: 'POST', body: { email, password }, auth: false }),
+  refreshToken: () => request('/refresh', { method: 'POST' }),
+
+  getProfile: () => request('/profile'),
+  updateProfileName: (name) => request('/profile/name', { method: 'PUT', body: { name } }),
+  updateProfilePassword: (currentPassword, newPassword) =>
+    request('/profile/password', { method: 'PUT', body: { currentPassword, newPassword } }),
+
+  getConfiguration: () => request('/configuration'),
+  getDevices: () => request('/device'),
+  getSessions: (deviceId) => request('/session', { query: { 'device-id': deviceId } }),
+  getSessionData: (deviceId, sessionId) =>
+    request('/data', { query: { 'device-id': deviceId, 'session-id': sessionId } }),
+};

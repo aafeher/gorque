@@ -1,7 +1,6 @@
 <script setup>
   import { ref, onMounted, computed } from 'vue';
-
-  const baseURL = import.meta.env.VITE_API_URL || '/api';
+  import { api } from '@/api/client';
 
   const profile = ref(null);
   const error = ref(null);
@@ -29,18 +28,9 @@
 
   onMounted(async () => {
     try {
-      const res = await fetch(`${baseURL}/profile`, {
-        headers: {
-          Authorization: 'Bearer ' + localStorage.getItem('token'),
-        },
-      });
-      const data = await res.json();
-      if (res.ok) {
-        profile.value = data;
-        nameForm.value.name = data.name || '';
-      } else {
-        error.value = data.error;
-      }
+      const data = await api.getProfile();
+      profile.value = data;
+      nameForm.value.name = data.name || '';
     } catch (err) {
       error.value = err.message;
     } finally {
@@ -56,28 +46,12 @@
     error.value = null;
 
     try {
-      const res = await fetch(`${baseURL}/profile/name`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: 'Bearer ' + localStorage.getItem('token'),
-        },
-        body: JSON.stringify({
-          name: nameForm.value.name,
-        }),
-      });
-
-      const data = await res.json();
-
-      if (res.ok) {
-        profile.value.name = nameForm.value.name;
-        nameSuccess.value = true;
-        setTimeout(() => {
-          nameSuccess.value = false;
-        }, 3000);
-      } else {
-        error.value = data.error;
-      }
+      await api.updateProfileName(nameForm.value.name);
+      profile.value.name = nameForm.value.name;
+      nameSuccess.value = true;
+      setTimeout(() => {
+        nameSuccess.value = false;
+      }, 3000);
     } catch (err) {
       error.value = err.message;
     } finally {
@@ -97,33 +71,19 @@
     error.value = null;
 
     try {
-      const res = await fetch(`${baseURL}/profile/password`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: 'Bearer ' + localStorage.getItem('token'),
-        },
-        body: JSON.stringify({
-          currentPassword: passwordForm.value.currentPassword,
-          newPassword: passwordForm.value.newPassword,
-        }),
-      });
-
-      const data = await res.json();
-
-      if (res.ok) {
-        passwordSuccess.value = true;
-        passwordForm.value = {
-          currentPassword: '',
-          newPassword: '',
-          confirmPassword: '',
-        };
-        setTimeout(() => {
-          passwordSuccess.value = false;
-        }, 3000);
-      } else {
-        error.value = data.error;
-      }
+      await api.updateProfilePassword(
+        passwordForm.value.currentPassword,
+        passwordForm.value.newPassword
+      );
+      passwordSuccess.value = true;
+      passwordForm.value = {
+        currentPassword: '',
+        newPassword: '',
+        confirmPassword: '',
+      };
+      setTimeout(() => {
+        passwordSuccess.value = false;
+      }, 3000);
     } catch (err) {
       error.value = err.message;
     } finally {
