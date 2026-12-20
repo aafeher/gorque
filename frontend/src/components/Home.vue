@@ -1,9 +1,8 @@
 <script setup>
   import { ref, computed } from 'vue';
-  import { Car, ChartLine, Map as MapIcon, Route } from '@lucide/vue';
+  import { Car, ChartLine, Map as MapIcon } from '@lucide/vue';
   import { formatDate, formatTime } from '@/utils/time-utils';
-  import DeviceList from './DeviceList.vue';
-  import SessionList from './SessionList.vue';
+  import RoutePicker from './routes/RoutePicker.vue';
   import DataMap from './DataMap.vue';
   import DataChart from './DataChart.vue';
 
@@ -73,8 +72,9 @@
     selectedDevice.value = device;
   };
 
+  // session is null when the selection is cleared (Back to a URL without a route).
   const handleSessionSelected = (session) => {
-    selectedSessionId.value = session.SessionID;
+    selectedSessionId.value = session ? String(session.SessionID) : null;
     selectedSession.value = session;
   };
 
@@ -92,51 +92,20 @@
       </div>
 
       <div v-else class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        <div class="flex flex-col lg:flex-row gap-6">
-          <!-- Left side panel -->
-          <div class="lg:w-1/4 space-y-6">
-            <!-- Device list -->
-            <div class="bg-surface border border-line overflow-hidden shadow-sm rounded-lg">
-              <div class="px-4 py-5 sm:px-6 border-b border-line">
-                <h3 class="text-lg font-medium leading-6 text-fg">
-                  <Car
-                    class="inline-block h-5 w-5 text-subtle align-text-bottom"
-                    aria-hidden="true"
-                  />
-                  Vehicles
-                </h3>
-              </div>
-              <div class="p-4">
-                <DeviceList
-                  @device-selected="handleDeviceSelected"
-                  class="max-h-64 overflow-y-auto"
-                />
-              </div>
-            </div>
-
-            <!-- Session list -->
-            <div class="bg-surface border border-line overflow-hidden shadow-sm rounded-lg">
-              <div class="px-4 py-5 sm:px-6 border-b border-line">
-                <h3 class="text-lg font-medium leading-6 text-fg">
-                  <Route
-                    class="inline-block h-5 w-5 text-subtle align-text-bottom"
-                    aria-hidden="true"
-                  />
-                  Routes
-                </h3>
-              </div>
-              <div class="p-4">
-                <SessionList
-                  :selectedDeviceId="selectedDeviceId"
-                  @session-selected="handleSessionSelected"
-                  class="max-h-64 overflow-y-auto"
-                />
-              </div>
-            </div>
+        <div class="flex flex-col lg:flex-row lg:items-start gap-6">
+          <!-- Left side panel: vehicle and routes -->
+          <div
+            class="flex max-h-[440px] flex-col rounded-lg border border-line bg-surface p-3 shadow-sm lg:sticky lg:top-6 lg:h-[calc(100vh-3rem)] lg:max-h-none lg:w-[300px] lg:flex-none"
+          >
+            <RoutePicker
+              class="min-h-0 flex-1"
+              @vehicle-selected="handleDeviceSelected"
+              @route-selected="handleSessionSelected"
+            />
           </div>
 
           <!-- Right side content -->
-          <div class="lg:w-3/4 space-y-6">
+          <div class="min-w-0 flex-1 space-y-6">
             <!-- Tabs -->
             <div class="bg-surface border border-line overflow-hidden shadow-sm rounded-lg">
               <div class="flex">

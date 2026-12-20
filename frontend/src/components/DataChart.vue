@@ -11,8 +11,9 @@
       required: false,
       default: '',
     },
+    // Session ids come from the API as strings ("1750502659999").
     selectedSessionId: {
-      type: Number,
+      type: [String, Number],
       required: false,
       default: null,
     },
