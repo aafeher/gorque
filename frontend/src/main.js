@@ -5,7 +5,6 @@ import router from './router';
 import '@fontsource-variable/inter';
 import '@fontsource-variable/jetbrains-mono';
 import './assets/main.css';
-import '@fortawesome/fontawesome-free/css/all.css';
 
 document.title = import.meta.env.VITE_APP_TITLE;
 

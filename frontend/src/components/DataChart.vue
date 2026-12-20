@@ -1,6 +1,7 @@
 <script setup>
   import { computed, watch, onMounted, ref } from 'vue';
   import VueApexCharts from 'vue3-apexcharts';
+  import { ChartLine, CircleAlert, LoaderCircle } from '@lucide/vue';
   import { useChartStore } from '@/stores/chartStore';
 
   const props = defineProps({
@@ -261,9 +262,7 @@
       class="absolute inset-0 flex items-center justify-center bg-surface/80 z-10"
     >
       <div class="text-center p-4">
-        <div
-          class="inline-block animate-spin rounded-full h-8 w-8 border-4 border-solid border-accent border-r-transparent align-middle"
-        ></div>
+        <LoaderCircle class="inline-block animate-spin h-8 w-8 text-accent" aria-hidden="true" />
         <p class="mt-2 text-muted">Loading data...</p>
       </div>
     </div>
@@ -273,20 +272,7 @@
       class="absolute inset-0 flex items-center justify-center bg-surface z-10"
     >
       <div class="text-center p-4 text-danger">
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          class="h-10 w-10 mx-auto text-danger"
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-        >
-          <path
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            stroke-width="2"
-            d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-          />
-        </svg>
+        <CircleAlert class="h-10 w-10 mx-auto text-danger" aria-hidden="true" />
         <p class="mt-2">{{ chartStore.error || chartStore.configError }}</p>
       </div>
     </div>
@@ -296,20 +282,7 @@
       class="absolute inset-0 flex items-center justify-center bg-surface z-10"
     >
       <div class="text-center p-4 text-subtle">
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          class="h-10 w-10 mx-auto text-faint"
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-        >
-          <path
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            stroke-width="2"
-            d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"
-          />
-        </svg>
+        <ChartLine class="h-10 w-10 mx-auto text-faint" aria-hidden="true" />
         <p class="mt-2">No data to display</p>
       </div>
     </div>

@@ -1,5 +1,6 @@
 <script setup>
   import { ref, computed } from 'vue';
+  import { Car, ChartLine, Map as MapIcon, Route } from '@lucide/vue';
   import { formatDate, formatTime } from '@/utils/time-utils';
   import DeviceList from './DeviceList.vue';
   import SessionList from './SessionList.vue';
@@ -24,17 +25,17 @@
   const tabs = [
     {
       id: 'vehicle',
-      iconClass: 'fas fa-car',
+      icon: Car,
       name: 'Vehicle info',
     },
     {
       id: 'map',
-      iconClass: 'fas fa-route',
+      icon: MapIcon,
       name: 'Route',
     },
     {
       id: 'chart',
-      iconClass: 'fas fa-chart-simple',
+      icon: ChartLine,
       name: 'Charts',
     },
   ];
@@ -97,7 +98,11 @@
             <div class="bg-surface border border-line overflow-hidden shadow-sm rounded-lg">
               <div class="px-4 py-5 sm:px-6 border-b border-line">
                 <h3 class="text-lg font-medium leading-6 text-fg">
-                  <i class="fas fa-car text-subtle"></i> Vehicles
+                  <Car
+                    class="inline-block h-5 w-5 text-subtle align-text-bottom"
+                    aria-hidden="true"
+                  />
+                  Vehicles
                 </h3>
               </div>
               <div class="p-4">
@@ -112,7 +117,11 @@
             <div class="bg-surface border border-line overflow-hidden shadow-sm rounded-lg">
               <div class="px-4 py-5 sm:px-6 border-b border-line">
                 <h3 class="text-lg font-medium leading-6 text-fg">
-                  <i class="fas fa-route text-subtle"></i> Routes
+                  <Route
+                    class="inline-block h-5 w-5 text-subtle align-text-bottom"
+                    aria-hidden="true"
+                  />
+                  Routes
                 </h3>
               </div>
               <div class="p-4">
@@ -141,7 +150,12 @@
                       : 'text-muted border-transparent hover:bg-raised hover:text-fg',
                   ]"
                 >
-                  <i :class="tab.iconClass"></i> {{ tab.name }}
+                  <component
+                    :is="tab.icon"
+                    class="inline-block h-4 w-4 align-text-bottom"
+                    aria-hidden="true"
+                  />
+                  {{ tab.name }}
                 </button>
               </div>
 
