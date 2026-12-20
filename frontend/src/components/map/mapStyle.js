@@ -23,6 +23,12 @@ const TOKENS = {
   halo: 'map-halo',
   route: 'accent',
   routeCasing: 'map-casing',
+  routeNone: 'faint',
+  speed1: 'speed-1',
+  speed2: 'speed-2',
+  speed3: 'speed-3',
+  speed4: 'speed-4',
+  speed5: 'speed-5',
 };
 
 // The palette for the theme in force: colours read from the CSS variables on <html>.
@@ -302,23 +308,54 @@ export function baseLayers(p) {
   ];
 }
 
-// The route on top of the base map: accent line with an outline in the map's colours.
+// The route on top of the base map, from routeSpeed.js: each piece in the colour of its
+// speed band over an outline in the map's colours; gaps (no signal, GPS jumps) dashed.
 export const ROUTE_SOURCE = 'route';
+const isGap = ['==', ['get', 'gap'], true];
 export function routeLayers(p) {
   return [
     {
       id: 'route-casing',
       type: 'line',
       source: ROUTE_SOURCE,
+      filter: ['!', isGap],
       layout: { 'line-join': 'round', 'line-cap': 'round' },
       paint: { 'line-color': p.routeCasing, 'line-width': 8, 'line-opacity': 0.9 },
+    },
+    {
+      id: 'route-gap',
+      type: 'line',
+      source: ROUTE_SOURCE,
+      filter: isGap,
+      paint: { 'line-color': p.routeNone, 'line-width': 2.5, 'line-dasharray': [1.5, 1.5] },
     },
     {
       id: 'route-line',
       type: 'line',
       source: ROUTE_SOURCE,
+      filter: ['!', isGap],
       layout: { 'line-join': 'round', 'line-cap': 'round' },
-      paint: { 'line-color': p.route, 'line-width': 4.5 },
+      paint: {
+        // band: 1–5 by speed, 0 no reading, -1 a route without any speed (accent).
+        'line-color': [
+          'match',
+          ['get', 'band'],
+          1,
+          p.speed1,
+          2,
+          p.speed2,
+          3,
+          p.speed3,
+          4,
+          p.speed4,
+          5,
+          p.speed5,
+          0,
+          p.routeNone,
+          p.route,
+        ],
+        'line-width': 4.5,
+      },
     },
   ];
 }

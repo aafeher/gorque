@@ -10,6 +10,8 @@
     readMapPalette,
     routeLayers,
   } from '@/components/map/mapStyle';
+  import { speedRoute } from '@/components/map/routeSpeed';
+  import SpeedLegend from '@/components/map/SpeedLegend.vue';
   import maplibregl from 'maplibre-gl';
   import 'maplibre-gl/dist/maplibre-gl.css';
 
@@ -30,6 +32,8 @@
   const mapContainer = ref(null);
   const mapInstance = ref(null);
   let mapLoaded = false;
+  // What the route on the map shows: the legend reads it. Null until a route is drawn.
+  const drawn = ref(null);
 
   // After the DOM update, so the container is there for the first route.
   watch(
@@ -82,7 +86,8 @@
     });
 
     mapInstance.value.addControl(new maplibregl.NavigationControl());
-    mapInstance.value.addControl(new maplibregl.ScaleControl());
+    // Bottom right, over the attribution: the speed legend takes the bottom left.
+    mapInstance.value.addControl(new maplibregl.ScaleControl(), 'bottom-right');
 
     mapInstance.value.on('load', () => {
       mapLoaded = true;
@@ -96,44 +101,28 @@
     const map = mapInstance.value;
     if (!map || !mapLoaded || !Object.keys(mapStore.dataMap.data || {}).length) return;
 
-    const geoJsonData = convertDataToGeoJson(mapStore.dataMap.coords);
-
-    if (!geoJsonData.geometry.coordinates.length) {
+    const shown = speedRoute(mapStore.dataMap.data);
+    if (!shown.points.length) {
       console.warn('There are no coordinates to render on the map.');
+      drawn.value = null;
       return;
     }
 
     if (map.getSource(ROUTE_SOURCE)) {
-      map.getSource(ROUTE_SOURCE).setData(geoJsonData);
+      map.getSource(ROUTE_SOURCE).setData(shown.route);
     } else {
-      map.addSource(ROUTE_SOURCE, {
-        type: 'geojson',
-        data: geoJsonData,
-        lineMetrics: true,
-      });
+      map.addSource(ROUTE_SOURCE, { type: 'geojson', data: shown.route });
       for (const layer of routeLayers(readMapPalette())) map.addLayer(layer);
     }
-
-    addRouteMarkers(geoJsonData.geometry.coordinates);
-
-    fitMapToData(geoJsonData);
-  }
-
-  function convertDataToGeoJson(coordinatesLatLng) {
-    let coordinatesLngLat = [];
-
-    coordinatesLatLng.forEach((point) => {
-      coordinatesLngLat.push([point[1], point[0]]);
-    });
-
-    return {
-      type: 'Feature',
-      properties: {},
-      geometry: {
-        type: 'LineString',
-        coordinates: coordinatesLngLat,
-      },
+    drawn.value = {
+      // A single fix is a point without a line: nothing for the legend to explain.
+      source: shown.route.features.length ? shown.source : null,
+      hasUnknown: shown.hasUnknown,
+      hasGap: shown.hasGap,
     };
+
+    addRouteMarkers(shown.points);
+    fitMapToData(shown.points);
   }
 
   function addRouteMarkers(coordinates) {
@@ -161,20 +150,11 @@
     }
   }
 
-  function fitMapToData(geoJson) {
-    if (
-      !mapInstance.value ||
-      !geoJson ||
-      !geoJson.geometry ||
-      !geoJson.geometry.coordinates ||
-      geoJson.geometry.coordinates.length === 0
-    )
-      return;
+  function fitMapToData(points) {
+    if (!mapInstance.value || !points.length) return;
 
     const bounds = new maplibregl.LngLatBounds();
-    geoJson.geometry.coordinates.forEach((coord) => {
-      bounds.extend(coord);
-    });
+    points.forEach((point) => bounds.extend(point));
 
     mapInstance.value.fitBounds(bounds, {
       padding: 50,
@@ -227,6 +207,14 @@
           Object.keys(mapStore.dataMap.data).length === 0,
       }"
     ></div>
+
+    <SpeedLegend
+      v-if="drawn?.source && !mapStore.loading && !mapStore.error"
+      :source="drawn.source"
+      :has-unknown="drawn.hasUnknown"
+      :has-gap="drawn.hasGap"
+      class="absolute left-2 top-2 z-[3] md:bottom-2 md:top-auto"
+    />
   </div>
 </template>
 

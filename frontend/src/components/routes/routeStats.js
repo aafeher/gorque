@@ -15,11 +15,11 @@ const KEYS = {
 };
 
 // A longer silence (no signal, the app paused) is not counted as driving at the last speed.
-const MAX_GAP_MS = 30000;
+export const MAX_GAP_MS = 30000;
 // Below this the car stands; GPS drift while parked is not distance.
 const MOVING_KMH = 2;
 // Faster than this between two fixes is a GPS jump, not a drive.
-const MAX_PLAUSIBLE_KMH = 250;
+export const MAX_PLAUSIBLE_KMH = 250;
 // Shorter than this, litres per 100 km says more about rounding than about the drive.
 const MIN_CONSUMPTION_KM = 1;
 
@@ -33,7 +33,7 @@ function read(row, keys) {
   return null;
 }
 
-function haversineKm(lat1, lon1, lat2, lon2) {
+export function haversineKm(lat1, lon1, lat2, lon2) {
   const rad = Math.PI / 180;
   const dLat = (lat2 - lat1) * rad;
   const dLon = (lon2 - lon1) * rad;
@@ -95,16 +95,21 @@ function fuelUsed(records) {
   return seen ? { litres, source: 'flow' } : null;
 }
 
+// Which speed to use, 'obdSpeed' or 'gpsSpeed': the car's own when it reports one; the
+// phone's when the car sends none or only zeros (the adapter not talking to the car yet)
+// and the phone has its own. The tiles and the map use the same one.
+export function speedKeyFor(records) {
+  const obdMax = maxOf(records, 'obdSpeed');
+  const hasGpsSpeed = records.some((r) => r.gpsSpeed !== null);
+  return (obdMax && obdMax.value > 0) || !hasGpsSpeed ? 'obdSpeed' : 'gpsSpeed';
+}
+
 // session: { StartTime, EndTime } of the route, so the duration matches the route list.
 export function summarizeRoute(data, session = null) {
   const records = toRecords(data);
   const fixes = records.filter((r) => r.fix);
 
-  // The car's own speed when it reports one; the phone's when the car sends none or only
-  // zeros (the adapter not talking to the car yet) and the phone has its own.
-  const obdMax = maxOf(records, 'obdSpeed');
-  const hasGpsSpeed = records.some((r) => r.gpsSpeed !== null);
-  const speedKey = (obdMax && obdMax.value > 0) || !hasGpsSpeed ? 'obdSpeed' : 'gpsSpeed';
+  const speedKey = speedKeyFor(records);
   const speedAt = (record) => record[speedKey];
 
   let distanceKm = null;
