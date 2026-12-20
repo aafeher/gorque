@@ -1,0 +1,48 @@
+<script setup>
+  // One 44 px icon button of the navigation rail. The label is the accessible name and
+  // shows as a tooltip on hover and keyboard focus (the rail has no visible labels).
+  defineProps({
+    icon: { type: [Object, Function], required: true },
+    label: { type: String, required: true },
+    // A route to link to; without it the item is a button and emits click.
+    to: { type: [String, Object], default: null },
+  });
+  defineEmits(['click']);
+
+  const base =
+    'peer flex h-11 w-11 items-center justify-center rounded transition-colors focus-visible:outline-offset-0';
+</script>
+
+<template>
+  <div class="group relative">
+    <router-link v-if="to" v-slot="{ href, navigate, isActive }" :to="to" custom>
+      <a
+        :href="href"
+        :aria-label="label"
+        :aria-current="isActive ? 'page' : undefined"
+        :class="[
+          base,
+          isActive ? 'bg-raised text-accent' : 'text-subtle hover:bg-raised hover:text-fg',
+        ]"
+        @click="navigate"
+      >
+        <component :is="icon" class="h-5 w-5" aria-hidden="true" />
+      </a>
+    </router-link>
+    <button
+      v-else
+      type="button"
+      :aria-label="label"
+      :class="[base, 'text-subtle hover:bg-raised hover:text-fg']"
+      @click="$emit('click')"
+    >
+      <component :is="icon" class="h-5 w-5" aria-hidden="true" />
+    </button>
+    <span
+      class="pointer-events-none absolute left-full top-1/2 z-50 ml-[18px] -translate-y-1/2 whitespace-nowrap rounded border border-line bg-raised px-2 py-1 text-xs font-medium text-fg opacity-0 shadow-lg transition-opacity group-hover:opacity-100 peer-focus-visible:opacity-100"
+      aria-hidden="true"
+    >
+      {{ label }}
+    </span>
+  </div>
+</template>
