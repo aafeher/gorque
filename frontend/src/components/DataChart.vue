@@ -65,6 +65,7 @@
         zoom: {
           enabled: true,
         },
+        background: 'transparent',
         foreColor: isDark ? '#d1d5db' : '#374151',
       },
       stroke: {
@@ -144,6 +145,7 @@
         zoom: {
           enabled: true,
         },
+        background: 'transparent',
         foreColor: isDark ? '#d1d5db' : '#374151',
       },
       stroke: {
@@ -239,24 +241,24 @@
   <div class="relative w-full">
     <div
       v-if="chartStore.loading || chartStore.configLoading"
-      class="absolute inset-0 flex items-center justify-center bg-white dark:bg-gray-800 bg-opacity-80 dark:bg-opacity-80 z-10"
+      class="absolute inset-0 flex items-center justify-center bg-surface/80 z-10"
     >
       <div class="text-center p-4">
         <div
-          class="inline-block animate-spin rounded-full h-8 w-8 border-4 border-solid border-green-500 border-r-transparent align-middle"
+          class="inline-block animate-spin rounded-full h-8 w-8 border-4 border-solid border-accent border-r-transparent align-middle"
         ></div>
-        <p class="mt-2 text-gray-700 dark:text-gray-300">Loading data...</p>
+        <p class="mt-2 text-muted">Loading data...</p>
       </div>
     </div>
 
     <div
       v-else-if="chartStore.error || chartStore.configError"
-      class="absolute inset-0 flex items-center justify-center bg-white dark:bg-gray-800 z-10"
+      class="absolute inset-0 flex items-center justify-center bg-surface z-10"
     >
-      <div class="text-center p-4 text-red-500">
+      <div class="text-center p-4 text-danger">
         <svg
           xmlns="http://www.w3.org/2000/svg"
-          class="h-10 w-10 mx-auto text-red-500"
+          class="h-10 w-10 mx-auto text-danger"
           fill="none"
           viewBox="0 0 24 24"
           stroke="currentColor"
@@ -274,12 +276,12 @@
 
     <div
       v-else-if="!chartStore.initialized || Object.keys(chartStore.chartData).length === 0"
-      class="absolute inset-0 flex items-center justify-center bg-white dark:bg-gray-800 z-10"
+      class="absolute inset-0 flex items-center justify-center bg-surface z-10"
     >
-      <div class="text-center p-4 text-gray-500">
+      <div class="text-center p-4 text-subtle">
         <svg
           xmlns="http://www.w3.org/2000/svg"
-          class="h-10 w-10 mx-auto text-gray-400"
+          class="h-10 w-10 mx-auto text-faint"
           fill="none"
           viewBox="0 0 24 24"
           stroke="currentColor"
@@ -316,7 +318,7 @@
           />
         </div>
 
-        <div v-if="chartStore.allChartSeries.length === 0" class="text-center p-4 text-gray-500">
+        <div v-if="chartStore.allChartSeries.length === 0" class="text-center p-4 text-subtle">
           <p>
             No charts to display. (configurations available:
             {{ chartStore.chartConfigurations.length }})

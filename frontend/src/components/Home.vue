@@ -26,19 +26,16 @@
       id: 'vehicle',
       iconClass: 'fas fa-car',
       name: 'Vehicle info',
-      activeClass: 'bg-gradient-to-r from-indigo-600 to-blue-500',
     },
     {
       id: 'map',
       iconClass: 'fas fa-route',
       name: 'Route',
-      activeClass: 'bg-gradient-to-r from-cyan-500 to-teal-500',
     },
     {
       id: 'chart',
       iconClass: 'fas fa-chart-simple',
       name: 'Charts',
-      activeClass: 'bg-gradient-to-r from-green-500 to-emerald-500',
     },
   ];
 
@@ -85,7 +82,7 @@
 </script>
 
 <template>
-  <div class="min-h-screen flex flex-col bg-gray-50 dark:bg-dark-primary">
+  <div class="min-h-screen flex flex-col bg-canvas">
     <!-- Main content -->
     <main class="flex-grow">
       <div v-if="!token" class="max-w-md mx-auto mt-10 px-4 sm:px-6 lg:px-8">
@@ -97,12 +94,10 @@
           <!-- Left side panel -->
           <div class="lg:w-1/4 space-y-6">
             <!-- Device list -->
-            <div class="bg-white dark:bg-dark-secondary overflow-hidden shadow-sm rounded-lg">
-              <div
-                class="px-4 py-5 sm:px-6 bg-gradient-to-r from-indigo-600 to-blue-500 dark:from-indigo-800 dark:to-blue-700"
-              >
-                <h3 class="text-lg font-medium leading-6 text-white">
-                  <i class="fas fa-car"></i> Vehicles
+            <div class="bg-surface border border-line overflow-hidden shadow-sm rounded-lg">
+              <div class="px-4 py-5 sm:px-6 border-b border-line">
+                <h3 class="text-lg font-medium leading-6 text-fg">
+                  <i class="fas fa-car text-subtle"></i> Vehicles
                 </h3>
               </div>
               <div class="p-4">
@@ -114,12 +109,10 @@
             </div>
 
             <!-- Session list -->
-            <div class="bg-white dark:bg-dark-secondary overflow-hidden shadow-sm rounded-lg">
-              <div
-                class="px-4 py-5 sm:px-6 bg-gradient-to-r from-blue-500 to-cyan-500 dark:from-blue-700 dark:to-cyan-700"
-              >
-                <h3 class="text-lg font-medium leading-6 text-white">
-                  <i class="fas fa-route"></i> Routes
+            <div class="bg-surface border border-line overflow-hidden shadow-sm rounded-lg">
+              <div class="px-4 py-5 sm:px-6 border-b border-line">
+                <h3 class="text-lg font-medium leading-6 text-fg">
+                  <i class="fas fa-route text-subtle"></i> Routes
                 </h3>
               </div>
               <div class="p-4">
@@ -135,17 +128,17 @@
           <!-- Right side content -->
           <div class="lg:w-3/4 space-y-6">
             <!-- Tabs -->
-            <div class="bg-white dark:bg-dark-secondary overflow-hidden shadow-sm rounded-lg">
+            <div class="bg-surface border border-line overflow-hidden shadow-sm rounded-lg">
               <div class="flex">
                 <button
                   v-for="tab in tabs"
                   :key="tab.id"
                   @click="activeTab = tab.id"
                   :class="[
-                    'flex-1 py-4 px-4 text-center font-medium transition-all duration-200 text-sm rounded-t-lg',
+                    'flex-1 py-4 px-4 text-center font-medium transition-all duration-200 text-sm rounded-t-lg border-b-2',
                     activeTab === tab.id
-                      ? 'text-white font-medium ' + tab.activeClass
-                      : 'text-gray-600 hover:bg-gray-100 bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-700 dark:bg-gray-800',
+                      ? 'text-fg bg-raised border-accent'
+                      : 'text-muted border-transparent hover:bg-raised hover:text-fg',
                   ]"
                 >
                   <i :class="tab.iconClass"></i> {{ tab.name }}
@@ -159,16 +152,16 @@
                   <!-- Device data -->
                   <div
                     v-if="selectedDevice"
-                    class="bg-white dark:bg-dark-secondary overflow-hidden shadow-sm rounded-lg"
+                    class="bg-surface border border-line overflow-hidden shadow-sm rounded-lg"
                   >
                     <div
-                      class="px-4 py-5 sm:px-6 bg-gradient-to-r from-indigo-600 to-blue-500 flex justify-between items-center"
+                      class="px-4 py-5 sm:px-6 border-b border-line flex justify-between items-center"
                     >
-                      <h3 class="text-lg font-medium leading-6 text-white">
+                      <h3 class="text-lg font-medium leading-6 text-fg">
                         {{ selectedDevice.ProfileName || 'N/A' }}
                       </h3>
                       <span
-                        class="bg-indigo-800 text-white text-xs font-medium px-2.5 py-1 rounded-full"
+                        class="bg-raised border border-line text-fg-secondary text-xs font-medium px-2.5 py-1 rounded"
                       >
                         ID: {{ selectedDevice.DeviceID }}
                       </span>
@@ -178,10 +171,10 @@
                         <div
                           v-for="(value, key) in filteredDeviceDetails"
                           :key="key"
-                          class="bg-gray-50 dark:bg-dark-primary p-3 rounded-lg"
+                          class="bg-raised p-3 rounded-lg"
                         >
-                          <p class="text-sm text-gray-500 dark:text-gray-500">{{ key }}</p>
-                          <p class="text-md font-medium text-gray-800 dark:text-gray-200">
+                          <p class="text-sm text-subtle">{{ key }}</p>
+                          <p class="text-md font-medium text-fg">
                             {{ value || 'N/A' }}
                           </p>
                         </div>
@@ -193,11 +186,11 @@
                 <!-- Map content -->
                 <div v-if="activeTab === 'map'" class="p-1">
                   <div
-                    class="px-4 py-5 sm:px-6 bg-gradient-to-r from-cyan-500 to-teal-500 flex justify-between items-center rounded-t-lg"
+                    class="px-4 py-5 sm:px-6 border-b border-line flex justify-between items-center rounded-t-lg"
                   >
-                    <h3 class="text-lg font-medium leading-6 text-white">Map</h3>
+                    <h3 class="text-lg font-medium leading-6 text-fg">Map</h3>
                     <span
-                      class="bg-cyan-800 text-white text-xs font-medium px-2.5 py-1 rounded-full"
+                      class="bg-raised border border-line text-fg-secondary text-xs font-medium px-2.5 py-1 rounded"
                       v-if="selectedDeviceId && selectedSessionId"
                     >
                       {{ formatDate(selectedSession.StartTime) }}
@@ -206,7 +199,7 @@
                       }}
                     </span>
                     <span
-                      class="bg-cyan-800 text-white text-xs font-medium px-2.5 py-1 rounded-full"
+                      class="bg-raised border border-line text-fg-secondary text-xs font-medium px-2.5 py-1 rounded"
                       v-if="selectedDeviceId && selectedSessionId"
                     >
                       ID: {{ selectedSessionId }}
@@ -222,17 +215,17 @@
                 <!-- Charts content -->
                 <div v-if="activeTab === 'chart'" class="p-1">
                   <div
-                    class="px-4 py-5 sm:px-6 bg-gradient-to-r from-green-500 to-emerald-500 flex justify-between items-center rounded-t-lg"
+                    class="px-4 py-5 sm:px-6 border-b border-line flex justify-between items-center rounded-t-lg"
                   >
-                    <h3 class="text-lg font-medium leading-6 text-white">Charts</h3>
+                    <h3 class="text-lg font-medium leading-6 text-fg">Charts</h3>
                   </div>
-                  <div class="p-4 bg-white dark:bg-dark-secondary rounded-b-lg">
+                  <div class="p-4 bg-surface rounded-b-lg">
                     <DataChart
                       v-if="selectedDeviceId && selectedSessionId"
                       :selectedDeviceId="selectedDeviceId"
                       :selectedSessionId="selectedSessionId"
                     />
-                    <p v-else class="text-gray-500 p-4 text-center">
+                    <p v-else class="text-subtle p-4 text-center">
                       Select a vehicle and route to view the chart
                     </p>
                   </div>

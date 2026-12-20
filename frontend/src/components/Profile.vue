@@ -94,23 +94,23 @@
 
 <template>
   <div class="p-4 max-w-5xl mx-auto">
-    <h1 class="text-xl font-bold mb-4 dark:text-white">Profile</h1>
-    <div v-if="loading" class="dark:text-white">Loading...</div>
-    <div v-else-if="error" class="text-red-500">{{ error }}</div>
+    <h1 class="text-xl font-bold mb-4 text-fg">Profile</h1>
+    <div v-if="loading" class="text-muted">Loading...</div>
+    <div v-else-if="error" class="text-danger">{{ error }}</div>
     <div v-else class="grid grid-cols-1 md:grid-cols-2 gap-6">
       <!-- Left panel: Profile data -->
       <div class="space-y-6">
         <!-- Base information -->
-        <div class="bg-white dark:bg-gray-800 shadow rounded-lg p-4">
-          <h2 class="text-lg font-semibold mb-3 dark:text-white">Profile data</h2>
-          <p class="mb-2 dark:text-gray-300">
-            <strong class="dark:text-white">ID:</strong> {{ profile.id }}
+        <div class="bg-surface border border-line shadow-sm rounded-lg p-4">
+          <h2 class="text-lg font-semibold mb-3 text-fg">Profile data</h2>
+          <p class="mb-2 text-fg-secondary">
+            <strong class="text-fg">ID:</strong> {{ profile.id }}
           </p>
-          <p class="mb-2 dark:text-gray-300">
-            <strong class="dark:text-white">Name:</strong> {{ profile.name }}
+          <p class="mb-2 text-fg-secondary">
+            <strong class="text-fg">Name:</strong> {{ profile.name }}
           </p>
-          <p class="mb-2 dark:text-gray-300">
-            <strong class="dark:text-white">Email:</strong> {{ profile.email }}
+          <p class="mb-2 text-fg-secondary">
+            <strong class="text-fg">Email:</strong> {{ profile.email }}
           </p>
         </div>
       </div>
@@ -118,93 +118,85 @@
       <!-- Right content: Forms -->
       <div class="space-y-6">
         <!-- Edit name -->
-        <div class="bg-white dark:bg-gray-800 shadow rounded-lg p-4">
-          <h2 class="text-lg font-semibold mb-3 dark:text-white">Update name</h2>
+        <div class="bg-surface border border-line shadow-sm rounded-lg p-4">
+          <h2 class="text-lg font-semibold mb-3 text-fg">Update name</h2>
           <form @submit.prevent="updateName" class="space-y-3">
             <div>
-              <label for="name" class="block text-sm font-medium text-gray-700 dark:text-gray-300"
-                >Name</label
-              >
+              <label for="name" class="block text-sm font-medium text-fg-secondary">Name</label>
               <input
                 id="name"
                 v-model="nameForm.name"
                 type="text"
-                class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+                class="mt-1 block w-full px-3 py-2 border border-line-control bg-field text-fg rounded-md shadow-sm focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent"
                 required
               />
             </div>
             <div>
               <button
                 type="submit"
-                class="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 dark:focus:ring-offset-gray-800"
+                class="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-accent-fg bg-accent hover:bg-accent-hover focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-accent focus:ring-offset-surface"
                 :disabled="nameLoading"
               >
                 {{ nameLoading ? 'In progress...' : 'Update name' }}
               </button>
             </div>
-            <div v-if="nameSuccess" class="text-green-500 text-sm">Name successfully updated</div>
+            <div v-if="nameSuccess" class="text-success text-sm">Name successfully updated</div>
           </form>
         </div>
 
         <!-- Change password -->
-        <div class="bg-white dark:bg-gray-800 shadow rounded-lg p-4">
-          <h2 class="text-lg font-semibold mb-3 dark:text-white">Change password</h2>
+        <div class="bg-surface border border-line shadow-sm rounded-lg p-4">
+          <h2 class="text-lg font-semibold mb-3 text-fg">Change password</h2>
           <form @submit.prevent="updatePassword" class="space-y-3">
             <div>
-              <label
-                for="current-password"
-                class="block text-sm font-medium text-gray-700 dark:text-gray-300"
+              <label for="current-password" class="block text-sm font-medium text-fg-secondary"
                 >Current password</label
               >
               <input
                 id="current-password"
                 v-model="passwordForm.currentPassword"
                 type="password"
-                class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+                class="mt-1 block w-full px-3 py-2 border border-line-control bg-field text-fg rounded-md shadow-sm focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent"
                 required
               />
             </div>
             <div>
-              <label
-                for="new-password"
-                class="block text-sm font-medium text-gray-700 dark:text-gray-300"
+              <label for="new-password" class="block text-sm font-medium text-fg-secondary"
                 >New password</label
               >
               <input
                 id="new-password"
                 v-model="passwordForm.newPassword"
                 type="password"
-                class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+                class="mt-1 block w-full px-3 py-2 border border-line-control bg-field text-fg rounded-md shadow-sm focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent"
                 required
               />
             </div>
             <div>
-              <label
-                for="confirm-password"
-                class="block text-sm font-medium text-gray-700 dark:text-gray-300"
+              <label for="confirm-password" class="block text-sm font-medium text-fg-secondary"
                 >Confirm new password</label
               >
               <input
                 id="confirm-password"
                 v-model="passwordForm.confirmPassword"
                 type="password"
-                class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+                class="mt-1 block w-full px-3 py-2 border border-line-control bg-field text-fg rounded-md shadow-sm focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent"
                 required
               />
             </div>
-            <div v-if="passwordsDoNotMatch" class="text-red-500 text-sm">
+            <div v-if="passwordsDoNotMatch" class="text-danger text-sm">
               Passwords do not match!
             </div>
             <div>
               <button
                 type="submit"
-                class="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 dark:focus:ring-offset-gray-800"
+                class="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-accent-fg bg-accent hover:bg-accent-hover focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-accent focus:ring-offset-surface"
                 :disabled="passwordLoading"
               >
                 {{ passwordLoading ? 'In progress...' : 'Change password' }}
               </button>
             </div>
-            <div v-if="passwordSuccess" class="text-green-500 text-sm">
+            <div v-if="passwordSuccess" class="text-success text-sm">
               Password successfully changed
             </div>
           </form>

@@ -49,14 +49,14 @@
 </script>
 
 <template>
-  <div class="min-h-screen flex flex-col bg-gray-50 dark:bg-dark-primary dark:text-gray-100">
+  <div class="min-h-screen flex flex-col bg-canvas text-fg">
     <!-- Navigation bar -->
-    <nav class="bg-indigo-600 dark:bg-dark-secondary shadow-lg">
+    <nav class="bg-rail border-b border-line">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="flex justify-between h-16">
           <div class="flex items-center">
             <div class="flex-shrink-0 flex items-center">
-              <router-link to="/" class="text-white text-xl font-bold hover:text-indigo-100"
+              <router-link to="/" class="text-fg text-xl font-bold hover:text-accent"
                 >gorque
               </router-link>
             </div>
@@ -65,12 +65,12 @@
             <!-- Dark Mode switch -->
             <button
               @click="toggleDarkMode"
-              class="mr-4 p-2 rounded-full hover:bg-indigo-700 dark:hover:bg-dark-accent"
+              class="mr-4 p-2 rounded-full text-fg-secondary hover:bg-raised hover:text-fg"
             >
               <svg
                 v-if="isDarkMode"
                 xmlns="http://www.w3.org/2000/svg"
-                class="h-5 w-5 text-yellow-300"
+                class="h-5 w-5 text-warning"
                 fill="none"
                 viewBox="0 0 24 24"
                 stroke="currentColor"
@@ -85,7 +85,7 @@
               <svg
                 v-else
                 xmlns="http://www.w3.org/2000/svg"
-                class="h-5 w-5 text-white"
+                class="h-5 w-5"
                 fill="none"
                 viewBox="0 0 24 24"
                 stroke="currentColor"
@@ -103,7 +103,7 @@
               <div class="hidden md:flex items-center space-x-4">
                 <router-link
                   to="/profile"
-                  class="text-white hover:text-indigo-100 px-3 py-2 rounded-md text-sm font-medium"
+                  class="text-fg-secondary hover:text-fg hover:bg-raised px-3 py-2 rounded-md text-sm font-medium"
                 >
                   <span class="flex items-center">
                     <svg
@@ -125,7 +125,7 @@
                 </router-link>
                 <button
                   @click="logout"
-                  class="bg-red-500 hover:bg-red-600 text-white px-3 py-2 rounded-md text-sm font-medium transition duration-150 ease-in-out"
+                  class="text-fg-secondary hover:text-danger hover:bg-raised px-3 py-2 rounded-md text-sm font-medium transition duration-150 ease-in-out"
                 >
                   <span class="flex items-center">
                     <svg
@@ -151,12 +151,12 @@
               <div class="hidden md:flex items-center space-x-4">
                 <router-link
                   to="/login"
-                  class="text-gray-200 hover:text-white px-3 py-2 rounded-md text-sm font-medium"
+                  class="text-fg-secondary hover:text-fg hover:bg-raised px-3 py-2 rounded-md text-sm font-medium"
                   >Login
                 </router-link>
                 <router-link
                   to="/register"
-                  class="bg-white text-indigo-600 hover:bg-indigo-50 dark:bg-indigo-700 dark:text-white dark:hover:bg-indigo-800 px-3 py-2 rounded-md text-sm font-medium transition-colors duration-200"
+                  class="bg-accent text-accent-fg hover:bg-accent-hover px-3 py-2 rounded-md text-sm font-medium transition-colors duration-200"
                 >
                   Sign up
                 </router-link>
@@ -176,7 +176,7 @@
     />
 
     <!-- Footer -->
-    <footer class="bg-gray-800 text-white dark:bg-gray-900">
+    <footer class="bg-rail border-t border-line text-subtle">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
         <div class="flex flex-col md:flex-row justify-between items-center">
           <div class="mb-2 md:mb-0">
@@ -187,7 +187,7 @@
               <span class="mx-1">|</span>
               <a
                 href="https://github.com/aafeher/gorque"
-                class="text-indigo-300 hover:text-indigo-100 transition-colors"
+                class="text-accent hover:text-accent-hover transition-colors"
                 target="_blank"
                 rel="noopener noreferrer"
                 >GitHub</a
@@ -199,7 +199,7 @@
               >Licensed under
               <a
                 href="https://opensource.org/licenses/MIT"
-                class="text-indigo-300 hover:text-indigo-100 transition-colors"
+                class="text-accent hover:text-accent-hover transition-colors"
                 target="_blank"
                 rel="noopener noreferrer"
                 >MIT License</a

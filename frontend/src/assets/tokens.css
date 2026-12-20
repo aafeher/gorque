@@ -1,0 +1,106 @@
+/*
+ * Design tokens: the single source of the colours, corner radii and shadows.
+ * Light values sit on :root, dark values on .dark (set on <html> before first paint).
+ * Colours are space-separated RGB channels, so Tailwind can add opacity:
+ * bg-accent/10 -> rgb(var(--color-accent) / 0.1). Named in tailwind.config.js.
+ */
+
+:root {
+  color-scheme: light;
+
+  /* Surfaces, from the page back to the most raised element */
+  --color-canvas: 244 246 248; /* #F4F6F8 page background */
+  --color-rail: 238 241 244; /* #EEF1F4 navigation, sidebars */
+  --color-sunken: 233 237 241; /* #E9EDF1 wells: map background */
+  --color-surface: 255 255 255; /* #FFFFFF cards, panels */
+  --color-raised: 230 234 238; /* #E6EAEE tiles, hover rows, chips */
+  --color-raised-hover: 227 231 236; /* #E3E7EC */
+  --color-field: 255 255 255; /* #FFFFFF form fields */
+
+  /* Lines */
+  --color-line: 221 226 232; /* #DDE2E8 card and divider borders */
+  --color-line-strong: 207 214 222; /* #CFD6DE */
+  --color-line-control: 184 193 204; /* #B8C1CC input borders */
+
+  /* Text */
+  --color-fg: 15 23 42; /* #0F172A primary text */
+  --color-fg-secondary: 51 65 85; /* #334155 */
+  --color-muted: 71 85 105; /* #475569 */
+  --color-subtle: 91 102 117; /* #5B6675 captions, ids */
+  --color-faint: 122 133 148; /* #7A8594 placeholders, disabled */
+
+  /* Accent */
+  --color-accent: 15 118 110; /* #0F766E */
+  --color-accent-hover: 17 94 89; /* #115E59 */
+  --color-accent-fg: 255 255 255; /* text on accent */
+
+  /* Status */
+  --color-danger: 220 38 38; /* #DC2626 */
+  --color-warning: 180 83 9; /* #B45309 */
+  --color-success: 21 128 61; /* #15803D */
+
+  /* Data series */
+  --color-speed-1: 30 111 140; /* #1E6F8C  0–30 km/h */
+  --color-speed-2: 14 143 160; /* #0E8FA0 30–50 */
+  --color-speed-3: 20 184 166; /* #14B8A6 50–70 */
+  --color-speed-4: 249 115 22; /* #F97316 70–90 */
+  --color-speed-5: 220 38 38; /* #DC2626 90+ */
+  --color-rpm: 217 119 6; /* #D97706 */
+  --color-load: 124 58 237; /* #7C3AED */
+  --color-coolant: 219 39 119; /* #DB2777 */
+  --color-map-casing: 255 255 255; /* outline under the route line */
+
+  /* Shape */
+  --radius-sm: 3px; /* chips, kbd */
+  --radius: 4px; /* buttons, inputs, pills */
+  --radius-lg: 6px; /* cards, panels */
+
+  /* Elevation: thin borders do most of the work, shadows stay faint */
+  --shadow-sm: 0 1px 2px rgb(15 23 42 / 0.05);
+  --shadow: 0 1px 3px rgb(15 23 42 / 0.08), 0 1px 2px rgb(15 23 42 / 0.04);
+  --shadow-lg: 0 8px 24px rgb(15 23 42 / 0.12);
+}
+
+.dark {
+  color-scheme: dark;
+
+  --color-canvas: 10 12 15; /* #0A0C0F */
+  --color-rail: 13 16 19; /* #0D1013 */
+  --color-sunken: 14 18 22; /* #0E1216 */
+  --color-surface: 17 20 24; /* #111418 */
+  --color-raised: 22 26 32; /* #161A20 */
+  --color-raised-hover: 29 35 43; /* #1D232B */
+  --color-field: 13 16 19; /* #0D1013 */
+
+  --color-line: 34 40 49; /* #222831 */
+  --color-line-strong: 42 49 59; /* #2A313B */
+  --color-line-control: 58 66 77; /* #3A424D */
+
+  --color-fg: 231 235 240; /* #E7EBF0 */
+  --color-fg-secondary: 198 205 214; /* #C6CDD6 */
+  --color-muted: 169 178 190; /* #A9B2BE */
+  --color-subtle: 140 150 164; /* #8C96A4 */
+  --color-faint: 107 118 133; /* #6B7685 */
+
+  --color-accent: 45 212 191; /* #2DD4BF */
+  --color-accent-hover: 94 234 212; /* #5EEAD4 */
+  --color-accent-fg: 10 12 15; /* #0A0C0F: dark text on the light teal */
+
+  --color-danger: 248 113 113; /* #F87171 */
+  --color-warning: 251 191 36; /* #FBBF24 */
+  --color-success: 74 222 128; /* #4ADE80 */
+
+  --color-speed-1: 30 111 140; /* #1E6F8C */
+  --color-speed-2: 20 151 168; /* #1497A8 */
+  --color-speed-3: 45 212 191; /* #2DD4BF */
+  --color-speed-4: 251 146 60; /* #FB923C */
+  --color-speed-5: 253 224 71; /* #FDE047 */
+  --color-rpm: 245 165 36; /* #F5A524 */
+  --color-load: 167 139 250; /* #A78BFA */
+  --color-coolant: 244 114 182; /* #F472B6 */
+  --color-map-casing: 10 12 15; /* #0A0C0F */
+
+  --shadow-sm: 0 0 #0000;
+  --shadow: 0 0 #0000;
+  --shadow-lg: 0 8px 24px rgb(0 0 0 / 0.5);
+}

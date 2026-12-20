@@ -4,6 +4,10 @@
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>gorque</title>
+  <script>
+    // Apply the stored theme before the first paint, so a dark page never flashes light.
+    if (localStorage.getItem('darkMode') === 'true') document.documentElement.classList.add('dark');
+  </script>
 </head>
 <body>
 <div id="app"></div>

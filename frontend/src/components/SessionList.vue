@@ -58,9 +58,9 @@
 <template>
   <div class="session-list-container">
     <div v-if="loading" class="loading">
-      <div class="flex justify-center items-center p-4 dark:text-gray-300">
+      <div class="flex justify-center items-center p-4 text-muted">
         <svg
-          class="animate-spin h-6 w-6 text-indigo-600 dark:text-indigo-400 mr-2"
+          class="animate-spin h-6 w-6 text-accent mr-2"
           xmlns="http://www.w3.org/2000/svg"
           viewBox="0 0 24 24"
         >
@@ -84,7 +84,7 @@
 
     <div v-else-if="error" class="error">
       <div
-        class="bg-red-100 border border-red-400 text-red-700 dark:bg-red-900 dark:border-red-700 dark:text-red-200 px-4 py-3 rounded relative"
+        class="bg-danger/10 border border-danger/40 text-danger px-4 py-3 rounded relative"
         role="alert"
       >
         <strong class="font-bold">Error!</strong>
@@ -94,7 +94,7 @@
 
     <div v-else-if="sessions.length === 0" class="empty-list">
       <div
-        class="bg-yellow-50 border border-yellow-200 text-yellow-700 dark:bg-yellow-900 dark:border-yellow-700 dark:text-yellow-200 px-4 py-3 rounded relative"
+        class="bg-warning/10 border border-warning/40 text-warning px-4 py-3 rounded relative"
         role="alert"
       >
         <span class="block sm:inline">No available routes for this vehicle.</span>
@@ -106,27 +106,27 @@
         <li
           v-for="session in sessions"
           :key="session.SessionID"
-          class="session-item border border-gray-200 rounded-lg shadow-sm hover:shadow-md transition-all duration-200 dark:border-gray-700 dark:bg-dark-secondary"
+          class="session-item border border-line bg-surface rounded-lg hover:bg-raised transition-all duration-200"
           :class="{
-            'selected bg-indigo-50 border-indigo-300 dark:bg-indigo-900 dark:border-indigo-600':
+            'selected !bg-accent/10 border-accent/50':
               selectedSession && selectedSession.SessionID === session.SessionID,
           }"
           @click="selectSession(session)"
         >
           <div class="flex items-center p-3">
             <div class="flex-shrink-0 mr-3">
-              <div class="bg-indigo-100 p-2 rounded-full dark:bg-indigo-800">&#128338;</div>
+              <div class="bg-raised p-2 rounded-full">&#128338;</div>
             </div>
             <div class="flex-grow">
-              <h3 class="text-base font-medium text-gray-800 dark:text-gray-200">
+              <h3 class="text-base font-medium text-fg">
                 {{ formatDate(session.StartTime) }} {{ formatTime(session.StartTime) }}-{{
                   formatTime(session.EndTime)
                 }}
               </h3>
-              <p class="text-xs text-gray-500 dark:text-gray-400" :title="session.SessionID">
+              <p class="text-xs text-subtle" :title="session.SessionID">
                 ID: {{ shortenSessionId(session.SessionID) }}
               </p>
-              <p v-if="session.Details" class="text-xs text-gray-500 dark:text-gray-400">
+              <p v-if="session.Details" class="text-xs text-subtle">
                 {{ session.Details }}
               </p>
             </div>
@@ -137,7 +137,7 @@
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"
-                class="h-5 w-5 text-indigo-600 dark:text-indigo-400"
+                class="h-5 w-5 text-accent"
                 viewBox="0 0 20 20"
                 fill="currentColor"
               >
@@ -181,9 +181,9 @@
     top: 0;
     bottom: 0;
     width: 4px;
-    background-color: #4f46e5;
-    border-top-left-radius: 0.5rem;
-    border-bottom-left-radius: 0.5rem;
+    background-color: rgb(var(--color-accent));
+    border-top-left-radius: var(--radius-lg);
+    border-bottom-left-radius: var(--radius-lg);
   }
 
   .loading,

@@ -1,3 +1,5 @@
+@import './tokens.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -8,10 +10,19 @@
   }
 
   body {
-    @apply bg-gray-50 text-gray-900 transition-colors duration-200 ease-in-out;
+    @apply bg-canvas text-fg transition-colors duration-200 ease-in-out;
   }
 
-  .dark body {
-    @apply bg-dark-primary text-gray-100;
+  ::selection {
+    @apply bg-accent/25;
+  }
+
+  :focus-visible {
+    outline: 2px solid rgb(var(--color-accent));
+    outline-offset: 2px;
+  }
+
+  * {
+    scrollbar-color: rgb(var(--color-line-strong)) transparent;
   }
 }
