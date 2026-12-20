@@ -3,6 +3,7 @@
   import VueApexCharts from 'vue3-apexcharts';
   import { ChartLine, CircleAlert, LoaderCircle } from '@lucide/vue';
   import { useChartStore } from '@/stores/chartStore';
+  import { useTheme } from '@/composables/useTheme';
 
   const props = defineProps({
     selectedDeviceId: {
@@ -23,6 +24,8 @@
   });
 
   const chartStore = useChartStore();
+  // Reactive, so the charts follow a theme change (also a system one) without a reload.
+  const theme = useTheme();
   const isReady = ref(false);
 
   async function loadData() {
@@ -63,7 +66,7 @@
   }
 
   function getChartOptions(chart) {
-    const isDark = document.documentElement.classList.contains('dark');
+    const isDark = theme.isDark.value;
     const fonts = chartFonts();
 
     return {
@@ -147,7 +150,7 @@
   }
 
   const chartOptions = computed(() => {
-    const isDark = document.documentElement.classList.contains('dark');
+    const isDark = theme.isDark.value;
     const fonts = chartFonts();
 
     return {
@@ -229,13 +232,6 @@
       },
     };
   });
-
-  watch(
-    () => document.documentElement.classList.contains('dark'),
-    () => {
-      chartOptions.value = { ...chartOptions.value };
-    }
-  );
 
   watch(
     () => [props.selectedDeviceId, props.selectedSessionId],

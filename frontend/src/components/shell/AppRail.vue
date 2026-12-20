@@ -1,15 +1,12 @@
 <script setup>
   // Desktop navigation: a 64 px icon rail (R4).
-  import { Moon, Sun } from '@lucide/vue';
-  import { useTheme } from '@/composables/useTheme';
   import AccountMenu from './AccountMenu.vue';
   import RailItem from './RailItem.vue';
+  import ThemeMenu from './ThemeMenu.vue';
   import { navItems } from './navigation';
 
   defineProps({ user: { type: Object, default: null } });
   defineEmits(['logout']);
-
-  const { isDark, toggle } = useTheme();
 </script>
 
 <template>
@@ -36,11 +33,7 @@
       :label="item.label"
     />
     <div class="flex-1" />
-    <RailItem
-      :icon="isDark ? Sun : Moon"
-      :label="isDark ? 'Switch to light theme' : 'Switch to dark theme'"
-      @click="toggle"
-    />
+    <ThemeMenu placement="right" />
     <div class="m-1">
       <AccountMenu :user="user" placement="right" @logout="$emit('logout')" />
     </div>

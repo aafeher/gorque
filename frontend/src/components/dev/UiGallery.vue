@@ -1,18 +1,21 @@
 <script setup>
   // Development-only overview of the UI building blocks (route /dev/ui, not in production builds).
   import { ref } from 'vue';
-  import { CircleAlert, Download, Eye, Plus, Route, Trash2 } from '@lucide/vue';
+  import { ChevronDown, CircleAlert, Download, Eye, Plus, Route, Trash2 } from '@lucide/vue';
   import BaseBadge from '../ui/BaseBadge.vue';
   import BaseButton from '../ui/BaseButton.vue';
   import BaseCard from '../ui/BaseCard.vue';
   import BaseEmptyState from '../ui/BaseEmptyState.vue';
   import BaseInput from '../ui/BaseInput.vue';
+  import BaseMenu from '../ui/BaseMenu.vue';
   import BaseSkeleton from '../ui/BaseSkeleton.vue';
 
   const variants = ['primary', 'secondary', 'ghost', 'danger'];
   const tones = ['neutral', 'accent', 'success', 'warning', 'danger'];
   const text = ref('');
   const email = ref('not-an-email');
+  const sort = ref('Newest first');
+  const sorts = ['Newest first', 'Oldest first', 'Longest first'];
 </script>
 
 <template>
@@ -98,6 +101,40 @@
             title="Could not load the map"
             description="HTTP error: 502"
           />
+        </div>
+      </BaseCard>
+
+      <BaseCard title="Menu">
+        <div class="flex flex-wrap items-center gap-3">
+          <BaseMenu label="Sort routes" panel-class="w-48 !left-0 !right-auto">
+            <template #trigger="{ attrs }">
+              <button
+                v-bind="attrs"
+                type="button"
+                class="inline-flex h-8 items-center gap-1.5 rounded border border-line bg-raised px-3 text-sm text-fg hover:bg-raised-hover"
+              >
+                {{ sort }}
+                <ChevronDown class="h-4 w-4" aria-hidden="true" />
+              </button>
+            </template>
+            <template #default="{ close }">
+              <button
+                v-for="option in sorts"
+                :key="option"
+                type="button"
+                role="menuitemradio"
+                :aria-checked="sort === option"
+                class="flex w-full px-3 py-2 text-left text-sm text-fg-secondary hover:bg-raised hover:text-fg focus:bg-raised focus:text-fg focus:outline-none aria-checked:text-accent"
+                @click="
+                  sort = option;
+                  close({ focusTrigger: true });
+                "
+              >
+                {{ option }}
+              </button>
+            </template>
+          </BaseMenu>
+          <span class="text-sm text-subtle">Arrow keys, Home and End move; Escape closes.</span>
         </div>
       </BaseCard>
     </div>

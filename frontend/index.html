@@ -5,8 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>gorque</title>
   <script>
-    // Apply the stored theme before the first paint, so a dark page never flashes light.
-    if (localStorage.getItem('darkMode') === 'true') document.documentElement.classList.add('dark');
+    // Apply the theme before the first paint, so the page never flashes the wrong one.
+    // Same rules as src/composables/useTheme.js: light, dark or system; dark when nothing
+    // is stored; the old darkMode switch still counts until the app moves it to 'theme'.
+    (function () {
+      var mode = localStorage.getItem('theme');
+      if (!mode) mode = { true: 'dark', false: 'light' }[localStorage.getItem('darkMode')];
+      if (mode === 'system') mode = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      document.documentElement.classList.toggle('dark', mode !== 'light');
+    })();
   </script>
 </head>
 <body>

@@ -1,6 +1,9 @@
 <script setup>
   // One 44 px icon button of the navigation rail. The label is the accessible name and
   // shows as a tooltip on hover and keyboard focus (the rail has no visible labels).
+  // Other attributes go to the button, so it can be a menu trigger (aria-haspopup,
+  // aria-expanded); while its menu is open the tooltip stays hidden.
+  defineOptions({ inheritAttrs: false });
   defineProps({
     icon: { type: [Object, Function], required: true },
     label: { type: String, required: true },
@@ -31,14 +34,19 @@
     </router-link>
     <button
       v-else
+      v-bind="$attrs"
       type="button"
       :aria-label="label"
-      :class="[base, 'text-subtle hover:bg-raised hover:text-fg']"
+      :class="[
+        base,
+        $attrs['aria-expanded'] ? 'bg-raised text-fg' : 'text-subtle hover:bg-raised hover:text-fg',
+      ]"
       @click="$emit('click')"
     >
       <component :is="icon" class="h-5 w-5" aria-hidden="true" />
     </button>
     <span
+      v-if="!$attrs['aria-expanded']"
       class="pointer-events-none absolute left-full top-1/2 z-50 ml-[18px] -translate-y-1/2 whitespace-nowrap rounded border border-line bg-raised px-2 py-1 text-xs font-medium text-fg opacity-0 shadow-lg transition-opacity group-hover:opacity-100 peer-focus-visible:opacity-100"
       aria-hidden="true"
     >

@@ -2,18 +2,15 @@
   // Top bar for signed-out pages, and for signed-in pages on small screens, where the
   // pages themselves are in the tab bar at the bottom and this bar keeps the theme switch
   // and the account menu.
-  import { Moon, Sun } from '@lucide/vue';
-  import { useTheme } from '@/composables/useTheme';
   import BaseButton from '../ui/BaseButton.vue';
   import AccountMenu from './AccountMenu.vue';
+  import ThemeMenu from './ThemeMenu.vue';
 
   defineProps({
     signedIn: { type: Boolean, default: false },
     user: { type: Object, default: null },
   });
   defineEmits(['logout']);
-
-  const { isDark, toggle } = useTheme();
 </script>
 
 <template>
@@ -35,16 +32,7 @@
       </a>
     </router-link>
     <div class="flex-1" />
-    <button
-      type="button"
-      class="flex h-9 w-9 items-center justify-center rounded text-subtle transition-colors hover:bg-raised hover:text-fg"
-      :aria-label="isDark ? 'Switch to light theme' : 'Switch to dark theme'"
-      :title="isDark ? 'Switch to light theme' : 'Switch to dark theme'"
-      @click="toggle"
-    >
-      <Sun v-if="isDark" class="h-5 w-5" aria-hidden="true" />
-      <Moon v-else class="h-5 w-5" aria-hidden="true" />
-    </button>
+    <ThemeMenu placement="down" />
     <AccountMenu v-if="signedIn" :user="user" placement="down" @logout="$emit('logout')" />
     <template v-else>
       <BaseButton variant="ghost" size="sm" to="/login">Login</BaseButton>
