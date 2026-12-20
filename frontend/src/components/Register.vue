@@ -1,24 +1,61 @@
 <script setup>
-  import { ref } from 'vue';
+  import { nextTick, reactive, ref } from 'vue';
   import { useRouter } from 'vue-router';
-  import { api } from '@/api/client';
+  import { Lock, Mail } from '@lucide/vue';
+  import { api, authToken } from '@/api/client';
+  import AuthLayout from './auth/AuthLayout.vue';
+  import { PASSWORD_MIN, checkEmail, checkPassword, describeAuthError } from './auth/authForm';
+  import BaseAlert from './ui/BaseAlert.vue';
   import BaseButton from './ui/BaseButton.vue';
-  import BaseCard from './ui/BaseCard.vue';
   import BaseInput from './ui/BaseInput.vue';
+  import BasePasswordInput from './ui/BasePasswordInput.vue';
+
+  const emit = defineEmits(['authenticated']);
+  const router = useRouter();
 
   const email = ref('');
   const password = ref('');
   const loading = ref(false);
-  const router = useRouter();
+  const errors = reactive({ email: '', password: '' });
+  const formError = ref('');
 
-  async function register() {
+  const fieldIds = { email: 'register-email', password: 'register-password' };
+
+  async function focusField(name) {
+    await nextTick();
+    document.getElementById(fieldIds[name])?.focus();
+  }
+
+  async function createAccount() {
+    formError.value = '';
+    errors.email = checkEmail(email.value);
+    errors.password = checkPassword(password.value, { newPassword: true });
+    if (errors.email || errors.password) {
+      focusField(errors.email ? 'email' : 'password');
+      return;
+    }
+
     loading.value = true;
     try {
-      await api.register(email.value, password.value);
-      alert('Registration successful, please log in now.');
-      await router.push('/login');
+      await api.register(email.value.trim(), password.value);
     } catch (err) {
-      alert(err.message);
+      const { field, message } = describeAuthError(err);
+      if (field) errors[field] = message;
+      else formError.value = message;
+      focusField(field || 'email');
+      loading.value = false;
+      return;
+    }
+
+    // The account exists: sign it in straight away. If that fails (for example the
+    // sign-in rate limit), the sign-in page takes over with a note.
+    try {
+      const data = await api.login(email.value.trim(), password.value);
+      authToken.set(data.token, { persist: true });
+      emit('authenticated');
+      await router.push('/');
+    } catch {
+      await router.push({ path: '/login', query: { registered: '1' } });
     } finally {
       loading.value = false;
     }
@@ -26,28 +63,49 @@
 </script>
 
 <template>
-  <div class="mx-auto w-full max-w-sm px-4 py-12">
-    <BaseCard>
-      <h1 class="mb-6 text-lg font-semibold text-fg">Sign up</h1>
-      <form class="space-y-4" @submit.prevent="register">
-        <BaseInput v-model="email" type="email" label="Email" autocomplete="email" required />
-        <BaseInput
-          v-model="password"
-          type="password"
-          label="Password"
-          autocomplete="new-password"
-          required
-        />
-        <BaseButton type="submit" block :loading="loading">Sign up</BaseButton>
-      </form>
-      <template #footer>
-        <p class="text-sm text-muted">
-          Already have an account?
-          <router-link to="/login" class="font-medium text-accent hover:text-accent-hover"
-            >Log in!</router-link
-          >
+  <AuthLayout>
+    <form class="flex flex-col gap-4" novalidate @submit.prevent="createAccount">
+      <div>
+        <h1 class="text-2xl font-semibold tracking-tight text-fg">Create account</h1>
+        <p class="mt-1.5 text-muted">
+          Use the email your Torque app will upload with; you can add a name later.
         </p>
-      </template>
-    </BaseCard>
-  </div>
+      </div>
+
+      <BaseAlert v-if="formError" tone="danger">{{ formError }}</BaseAlert>
+
+      <BaseInput
+        :id="fieldIds.email"
+        v-model="email"
+        type="email"
+        label="Email"
+        size="lg"
+        :icon="Mail"
+        autocomplete="email"
+        required
+        :error="errors.email"
+        @update:model-value="errors.email = ''"
+      />
+      <BasePasswordInput
+        :id="fieldIds.password"
+        v-model="password"
+        label="Password"
+        size="lg"
+        :icon="Lock"
+        autocomplete="new-password"
+        required
+        :hint="`At least ${PASSWORD_MIN} characters.`"
+        :error="errors.password"
+        @update:model-value="errors.password = ''"
+      />
+
+      <BaseButton type="submit" size="lg" block :loading="loading">Create account</BaseButton>
+      <p class="text-center text-sm text-muted">
+        Already have an account?
+        <router-link to="/login" class="font-medium text-accent hover:text-accent-hover">
+          Sign in
+        </router-link>
+      </p>
+    </form>
+  </AuthLayout>
 </template>

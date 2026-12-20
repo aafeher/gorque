@@ -35,8 +35,8 @@
     <ThemeMenu placement="down" />
     <AccountMenu v-if="signedIn" :user="user" placement="down" @logout="$emit('logout')" />
     <template v-else>
-      <BaseButton variant="ghost" size="sm" to="/login">Login</BaseButton>
-      <BaseButton size="sm" to="/register">Sign up</BaseButton>
+      <BaseButton variant="ghost" size="sm" to="/login">Sign in</BaseButton>
+      <BaseButton size="sm" to="/register">Create account</BaseButton>
     </template>
   </header>
 </template>

@@ -70,7 +70,7 @@
           @click="signOut(close)"
         >
           <LogOut class="h-4 w-4" aria-hidden="true" />
-          Logout
+          Sign out
         </button>
       </div>
       <p class="border-t border-line px-3 py-2 text-xs text-subtle">

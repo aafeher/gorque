@@ -9,8 +9,10 @@
     @apply antialiased;
   }
 
+  /* No tabular-nums here: Inter's tabular figures also widen the hyphen ("Speed - colored").
+     Numbers are set in JetBrains Mono, whose digits are equal width anyway. */
   body {
-    @apply bg-canvas text-fg font-sans tabular-nums transition-colors duration-200 ease-in-out;
+    @apply bg-canvas text-fg font-sans transition-colors duration-200 ease-in-out;
   }
 
   ::selection {

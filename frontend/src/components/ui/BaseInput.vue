@@ -10,6 +10,10 @@
     id: { type: String, default: '' },
     hint: { type: String, default: '' },
     error: { type: String, default: '' },
+    // An icon inside the field, before the text.
+    icon: { type: [Object, Function], default: null },
+    // lg: 44 px with 15 px text, for short forms such as sign in.
+    size: { type: String, default: 'md', validator: (v) => ['md', 'lg'].includes(v) },
   });
   const emit = defineEmits(['update:modelValue']);
 
@@ -38,14 +42,22 @@
         :value="modelValue"
         :aria-invalid="error ? 'true' : undefined"
         :aria-describedby="describedBy"
-        class="block h-10 w-full rounded border bg-field px-3 text-sm text-fg placeholder:text-faint transition-colors focus:outline-none focus:ring-1 disabled:cursor-not-allowed disabled:bg-raised disabled:text-muted"
+        class="peer block w-full rounded border bg-field px-3 text-fg placeholder:text-faint transition-colors focus:outline-none focus:ring-1 disabled:cursor-not-allowed disabled:bg-raised disabled:text-muted"
         :class="[
+          size === 'lg' ? 'h-11 text-[15px]' : 'h-10 text-sm',
           error
             ? 'border-danger focus:border-danger focus:ring-danger'
             : 'border-line-control focus:border-accent focus:ring-accent',
+          icon && 'pl-10',
           $slots.trailing && 'pr-10',
         ]"
         @input="emit('update:modelValue', $event.target.value)"
+      />
+      <component
+        :is="icon"
+        v-if="icon"
+        class="pointer-events-none absolute left-3 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-subtle peer-focus:text-fg-secondary"
+        aria-hidden="true"
       />
       <div v-if="$slots.trailing" class="absolute inset-y-0 right-0 flex items-center pr-2">
         <slot name="trailing" />

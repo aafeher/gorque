@@ -8,7 +8,7 @@
       default: 'primary',
       validator: (v) => ['primary', 'secondary', 'ghost', 'danger'].includes(v),
     },
-    size: { type: String, default: 'md', validator: (v) => ['sm', 'md'].includes(v) },
+    size: { type: String, default: 'md', validator: (v) => ['sm', 'md', 'lg'].includes(v) },
     type: { type: String, default: 'button' },
     // Renders a router-link styled as a button.
     to: { type: [String, Object], default: null },
@@ -24,10 +24,14 @@
     ghost: 'text-fg-secondary hover:bg-raised hover:text-fg',
     danger: 'bg-danger/10 text-danger border border-danger/30 hover:bg-danger/20',
   };
-  const sizes = { sm: 'h-8 px-3 text-sm gap-1.5', md: 'h-10 px-4 text-sm gap-2' };
+  const sizes = {
+    sm: 'h-8 px-3 text-sm font-medium gap-1.5',
+    md: 'h-10 px-4 text-sm font-medium gap-2',
+    lg: 'h-11 px-5 text-[15px] font-semibold gap-2',
+  };
 
   const classes = computed(() => [
-    'inline-flex items-center justify-center rounded font-medium whitespace-nowrap transition-colors',
+    'inline-flex items-center justify-center rounded whitespace-nowrap transition-colors',
     'disabled:opacity-50 disabled:cursor-not-allowed',
     variants[props.variant],
     sizes[props.size],

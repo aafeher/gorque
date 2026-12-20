@@ -8,9 +8,10 @@
   import DataChart from './DataChart.vue';
 
   const props = defineProps({
+    // null for a moment while signing out, before the sign-in page takes over.
     token: {
       type: String,
-      required: true,
+      default: null,
     },
   });
 

@@ -3,10 +3,20 @@
 const baseURL = import.meta.env.VITE_API_URL || '/api';
 const TOKEN_KEY = 'token';
 
+// "Keep me signed in" keeps the token in localStorage; without it the token lives in
+// sessionStorage and is gone when the browser closes. set() without `persist` keeps the
+// token where it already is (as on a token refresh), and in localStorage by default.
 export const authToken = {
-  get: () => localStorage.getItem(TOKEN_KEY),
-  set: (token) => localStorage.setItem(TOKEN_KEY, token),
-  clear: () => localStorage.removeItem(TOKEN_KEY),
+  get: () => localStorage.getItem(TOKEN_KEY) ?? sessionStorage.getItem(TOKEN_KEY),
+  set: (token, { persist } = {}) => {
+    const keep = persist ?? sessionStorage.getItem(TOKEN_KEY) === null;
+    (keep ? localStorage : sessionStorage).setItem(TOKEN_KEY, token);
+    (keep ? sessionStorage : localStorage).removeItem(TOKEN_KEY);
+  },
+  clear: () => {
+    localStorage.removeItem(TOKEN_KEY);
+    sessionStorage.removeItem(TOKEN_KEY);
+  },
 };
 
 export class ApiError extends Error {

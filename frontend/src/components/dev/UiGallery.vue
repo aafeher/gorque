@@ -1,19 +1,24 @@
 <script setup>
   // Development-only overview of the UI building blocks (route /dev/ui, not in production builds).
   import { ref } from 'vue';
-  import { ChevronDown, CircleAlert, Download, Eye, Plus, Route, Trash2 } from '@lucide/vue';
+  import { ChevronDown, CircleAlert, Download, Lock, Mail, Plus, Route, Trash2 } from '@lucide/vue';
+  import BaseAlert from '../ui/BaseAlert.vue';
   import BaseBadge from '../ui/BaseBadge.vue';
   import BaseButton from '../ui/BaseButton.vue';
   import BaseCard from '../ui/BaseCard.vue';
+  import BaseCheckbox from '../ui/BaseCheckbox.vue';
   import BaseEmptyState from '../ui/BaseEmptyState.vue';
   import BaseInput from '../ui/BaseInput.vue';
   import BaseMenu from '../ui/BaseMenu.vue';
+  import BasePasswordInput from '../ui/BasePasswordInput.vue';
   import BaseSkeleton from '../ui/BaseSkeleton.vue';
 
   const variants = ['primary', 'secondary', 'ghost', 'danger'];
   const tones = ['neutral', 'accent', 'success', 'warning', 'danger'];
   const text = ref('');
   const email = ref('not-an-email');
+  const secret = ref('correct horse');
+  const keep = ref(true);
   const sort = ref('Newest first');
   const sorts = ['Newest first', 'Oldest first', 'Longest first'];
 </script>
@@ -36,6 +41,11 @@
           <BaseButton variant="secondary" disabled>Disabled</BaseButton>
           <BaseButton variant="ghost" to="/">As link</BaseButton>
         </div>
+        <div class="flex flex-wrap items-center gap-3">
+          <BaseButton size="lg">Large</BaseButton>
+          <BaseButton size="lg" loading>Large loading</BaseButton>
+          <span class="font-mono text-xs text-subtle">size lg (sign in)</span>
+        </div>
       </div>
     </BaseCard>
 
@@ -45,11 +55,24 @@
         <BaseInput v-model="text" label="With hint" hint="Shown under the field." />
         <BaseInput v-model="email" label="With error" type="email" error="Enter a valid email." />
         <BaseInput label="Disabled" model-value="Read only value" disabled />
-        <BaseInput v-model="text" label="With trailing slot" type="password">
-          <template #trailing>
-            <BaseButton variant="ghost" size="sm" :icon="Eye" aria-label="Show password" />
-          </template>
-        </BaseInput>
+        <BasePasswordInput v-model="secret" label="Password with show/hide" />
+        <BaseInput v-model="text" label="Large with icon" size="lg" :icon="Mail" />
+        <BasePasswordInput
+          v-model="secret"
+          label="Large password with icon"
+          size="lg"
+          :icon="Lock"
+          hint="At least 8 characters."
+        />
+        <BaseCheckbox v-model="keep">Keep me signed in on this device</BaseCheckbox>
+      </div>
+    </BaseCard>
+
+    <BaseCard title="Alert">
+      <div class="space-y-3">
+        <BaseAlert tone="danger">Email or password is incorrect.</BaseAlert>
+        <BaseAlert tone="success">Account created. Sign in to continue.</BaseAlert>
+        <BaseAlert>Uploads from Torque appear here within a few seconds.</BaseAlert>
       </div>
     </BaseCard>
 

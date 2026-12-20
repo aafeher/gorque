@@ -1,6 +1,6 @@
 <script setup>
-  import { ref, onMounted } from 'vue';
-  import { useRouter } from 'vue-router';
+  import { computed, ref, onMounted } from 'vue';
+  import { useRoute, useRouter } from 'vue-router';
   import { setLucideProps } from '@lucide/vue';
   import { api, authToken } from '@/api/client';
   import AppRail from './components/shell/AppRail.vue';
@@ -11,7 +11,11 @@
   setLucideProps({ strokeWidth: 1.8 });
 
   const router = useRouter();
+  const route = useRoute();
   const token = ref(authToken.get());
+  // Sign in and sign up bring their own full-screen layout. Until the first route is
+  // resolved nothing is matched yet; show no bars then either, so none flash.
+  const bare = computed(() => route.matched.length === 0 || route.meta.layout === 'auth');
   const user = ref(null);
 
   async function loadUser() {
@@ -52,16 +56,22 @@
 
 <template>
   <div class="flex min-h-screen bg-canvas text-fg">
-    <AppRail v-if="token" :user="user" class="hidden md:flex" @logout="logout" />
+    <AppRail v-if="token && !bare" :user="user" class="hidden md:flex" @logout="logout" />
     <div class="flex min-w-0 flex-1 flex-col">
-      <AppTopBar :signed-in="!!token" :user="user" :class="token && 'md:hidden'" @logout="logout" />
+      <AppTopBar
+        v-if="!bare"
+        :signed-in="!!token"
+        :user="user"
+        :class="token && 'md:hidden'"
+        @logout="logout"
+      />
       <router-view
         :token="token"
         class="flex-grow"
         @authenticated="handleAuthenticated"
         @logout="logout"
       />
-      <AppTabBar v-if="token" class="md:hidden" />
+      <AppTabBar v-if="token && !bare" class="md:hidden" />
     </div>
   </div>
 </template>

@@ -6,8 +6,9 @@ import Profile from '../components/Profile.vue';
 import { authToken } from '@/api/client';
 
 const routes = [
-  { path: '/login', component: Login, meta: { requiresGuest: true } },
-  { path: '/register', component: Register, meta: { requiresGuest: true } },
+  // layout 'auth': full-screen pages without the app's bars.
+  { path: '/login', component: Login, meta: { requiresGuest: true, layout: 'auth' } },
+  { path: '/register', component: Register, meta: { requiresGuest: true, layout: 'auth' } },
   {
     path: '/',
     name: 'home',
@@ -36,6 +37,9 @@ router.beforeEach((to, from, next) => {
   const isLoggedIn = !!authToken.get();
   if (to.meta.requiresAuth && !isLoggedIn) {
     next('/login');
+  } else if (to.meta.requiresGuest && isLoggedIn) {
+    // Already signed in: sign in and sign up have nothing to offer.
+    next('/');
   } else {
     next();
   }
