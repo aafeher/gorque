@@ -1,7 +1,15 @@
 <script setup>
-  import { ref, watch, onMounted, computed, onBeforeUnmount, onUnmounted } from 'vue';
+  import { ref, watch, onUnmounted } from 'vue';
   import { CircleAlert, LoaderCircle, Map as MapIcon } from '@lucide/vue';
   import { useMapStore } from '@/stores/mapStore';
+  import { useTheme } from '@/composables/useTheme';
+  import {
+    ROUTE_SOURCE,
+    applyPalette,
+    buildMapStyle,
+    readMapPalette,
+    routeLayers,
+  } from '@/components/map/mapStyle';
   import maplibregl from 'maplibre-gl';
   import 'maplibre-gl/dist/maplibre-gl.css';
 
@@ -17,36 +25,38 @@
   });
 
   const mapStore = useMapStore();
+  const { isDark } = useTheme();
 
   const mapContainer = ref(null);
   const mapInstance = ref(null);
+  let mapLoaded = false;
 
+  // After the DOM update, so the container is there for the first route.
   watch(
     () => [props.selectedDeviceId, props.selectedSessionId],
     async () => {
-      if (props.selectedDeviceId && props.selectedSessionId) {
-        await mapStore.fetchMapData(props.selectedDeviceId, props.selectedSessionId);
-        if (!mapStore.loading && Object.keys(mapStore.dataMap.data).length > 0) {
-          if (mapInstance.value) {
-            updateMap();
-          } else {
-            initMap();
-          }
-        }
+      if (!props.selectedDeviceId || !props.selectedSessionId) return;
+      await mapStore.fetchMapData(props.selectedDeviceId, props.selectedSessionId);
+      // A newer route is loading, or this one has nothing to draw.
+      if (mapStore.loading || !Object.keys(mapStore.dataMap.data).length) return;
+      if (mapInstance.value) {
+        updateMap();
+      } else {
+        initMap();
       }
     },
-    { immediate: true }
+    { immediate: true, flush: 'post' }
   );
 
-  onMounted(() => {
-    if (props.selectedDeviceId && props.selectedSessionId) {
-      mapStore.fetchMapData(props.selectedDeviceId, props.selectedSessionId).then(() => {
-        if (!mapStore.loading && Object.keys(mapStore.dataMap.data).length > 0) {
-          initMap();
-        }
-      });
-    }
-  });
+  // The base map and the route follow the theme; the tokens are read after <html> has
+  // switched its class.
+  watch(
+    isDark,
+    () => {
+      if (mapInstance.value && mapLoaded) applyPalette(mapInstance.value, readMapPalette());
+    },
+    { flush: 'post' }
+  );
 
   onUnmounted(() => {
     if (mapInstance.value) {
@@ -56,60 +66,35 @@
   });
 
   function initMap() {
-    if (!mapContainer.value) return;
+    if (!mapContainer.value || mapInstance.value) return;
 
-    let initialCenter = [0, 0];
-    let initialZoom = 12;
+    const center = mapStore.dataMap.center?.length ? mapStore.dataMap.center : [0, 0];
 
-    console.log(mapStore.dataMap.center);
-
-    if (mapStore.dataMap.center && mapStore.dataMap.center.length > 0) {
-      initialCenter = mapStore.dataMap.center;
-    }
-
+    mapLoaded = false;
     mapInstance.value = new maplibregl.Map({
       container: mapContainer.value,
-      style: {
-        version: 8,
-        name: 'OSM Base Map',
-        sources: {
-          'raster-tiles': {
-            type: 'raster',
-            tiles: ['https://a.tile.openstreetmap.org/{z}/{x}/{y}.png'],
-            tileSize: 256,
-            attribution:
-              '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
-          },
-        },
-        layers: [
-          {
-            id: 'osm-layer',
-            type: 'raster',
-            source: 'raster-tiles',
-            minzoom: 0,
-            maxzoom: 19,
-          },
-        ],
-      },
-      center: [initialCenter[1], initialCenter[0]],
-      zoom: initialZoom,
+      style: buildMapStyle(readMapPalette()),
+      center: [center[1], center[0]],
+      zoom: 12,
+      // Without "compact": one line on wide maps; on maps up to 640 px an "i" that starts
+      // open and folds at the first drag.
+      attributionControl: {},
     });
 
     mapInstance.value.addControl(new maplibregl.NavigationControl());
     mapInstance.value.addControl(new maplibregl.ScaleControl());
 
     mapInstance.value.on('load', () => {
+      mapLoaded = true;
+      // The theme may have changed while the map was loading.
+      applyPalette(mapInstance.value, readMapPalette());
       updateMap();
     });
   }
 
   function updateMap() {
-    if (
-      !mapInstance.value ||
-      !mapStore.dataMap.data ||
-      Object.keys(mapStore.dataMap.data).length === 0
-    )
-      return;
+    const map = mapInstance.value;
+    if (!map || !mapLoaded || !Object.keys(mapStore.dataMap.data || {}).length) return;
 
     const geoJsonData = convertDataToGeoJson(mapStore.dataMap.coords);
 
@@ -118,29 +103,15 @@
       return;
     }
 
-    if (mapInstance.value.getSource('route')) {
-      mapInstance.value.getSource('route').setData(geoJsonData);
+    if (map.getSource(ROUTE_SOURCE)) {
+      map.getSource(ROUTE_SOURCE).setData(geoJsonData);
     } else {
-      mapInstance.value.addSource('route', {
+      map.addSource(ROUTE_SOURCE, {
         type: 'geojson',
         data: geoJsonData,
         lineMetrics: true,
       });
-
-      mapInstance.value.addLayer({
-        id: 'route-line',
-        type: 'line',
-        source: 'route',
-        layout: {
-          'line-join': 'round',
-          'line-cap': 'round',
-        },
-        paint: {
-          'line-color': '#22B3AA',
-          'line-width': 5,
-          'line-opacity': 0.7,
-        },
-      });
+      for (const layer of routeLayers(readMapPalette())) map.addLayer(layer);
     }
 
     addRouteMarkers(geoJsonData.geometry.coordinates);
@@ -247,7 +218,7 @@
 
     <div
       ref="mapContainer"
-      class="absolute inset-0"
+      class="gq-map absolute inset-0"
       :class="{
         'opacity-0':
           mapStore.loading ||
@@ -259,4 +230,50 @@
   </div>
 </template>
 
-<style scoped></style>
+<style>
+  /* MapLibre's controls in the theme's colours (5.3 replaces them). */
+  .gq-map {
+    background: rgb(var(--color-map-land));
+    font-family: var(--font-sans);
+  }
+  .gq-map .maplibregl-ctrl-group {
+    background: rgb(var(--color-surface));
+    border: 1px solid rgb(var(--color-line));
+    border-radius: var(--radius);
+    box-shadow: none;
+  }
+  .gq-map .maplibregl-ctrl-group button + button {
+    border-top-color: rgb(var(--color-line));
+  }
+  .gq-map .maplibregl-ctrl-group button:not(:disabled):hover {
+    background: rgb(var(--color-raised));
+  }
+  .gq-map .maplibregl-ctrl.maplibregl-ctrl-attrib,
+  .gq-map .maplibregl-ctrl-attrib.maplibregl-compact {
+    background: rgb(var(--color-surface) / 0.85);
+    color: rgb(var(--color-muted));
+  }
+  .gq-map .maplibregl-ctrl-attrib a {
+    color: rgb(var(--color-muted));
+  }
+  .gq-map .maplibregl-ctrl-attrib a:hover {
+    color: rgb(var(--color-fg));
+  }
+  .gq-map .maplibregl-ctrl-attrib-button {
+    background-color: rgb(var(--color-surface) / 0.85);
+  }
+  .gq-map .maplibregl-ctrl-scale {
+    background: rgb(var(--color-surface) / 0.8);
+    border-color: rgb(var(--color-muted));
+    color: rgb(var(--color-fg-secondary));
+  }
+  /* The control icons are dark SVGs: light them up on the dark theme. */
+  .dark .gq-map .maplibregl-ctrl-icon,
+  .dark .gq-map .maplibregl-ctrl-attrib-button {
+    filter: invert(0.85);
+  }
+  /* Inverted too: white here ends up close to the dark surface. */
+  .dark .gq-map .maplibregl-ctrl-attrib-button {
+    background-color: rgb(255 255 255 / 0.85);
+  }
+</style>

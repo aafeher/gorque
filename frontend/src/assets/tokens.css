@@ -50,6 +50,22 @@
   --color-coolant: 219 39 119; /* #DB2777 */
   --color-map-casing: 255 255 255; /* outline under the route line */
 
+  /* Base map (components/map/mapStyle.js): quiet, so the route stands out. */
+  --color-map-land: 233 237 241; /* #E9EDF1 = sunken */
+  --color-map-area: 226 231 236; /* #E2E7EC built-up areas */
+  --color-map-green: 215 228 219; /* #D7E4DB parks, woods */
+  --color-map-water: 196 214 226; /* #C4D6E2 */
+  --color-map-building: 216 222 229; /* #D8DEE5 */
+  --color-map-road: 255 255 255; /* #FFFFFF */
+  --color-map-road-major: 255 255 255; /* #FFFFFF */
+  --color-map-road-casing: 207 214 222; /* #CFD6DE */
+  --color-map-rail: 184 193 204; /* #B8C1CC */
+  --color-map-boundary: 140 150 164; /* #8C96A4 */
+  --color-map-label: 91 102 117; /* #5B6675 */
+  --color-map-label-strong: 51 65 85; /* #334155 towns, cities */
+  --color-map-label-water: 62 100 125; /* #3E647D */
+  --color-map-halo: 233 237 241; /* #E9EDF1 */
+
   /* Type: Inter for text, JetBrains Mono for values, times and ids (R3) */
   --font-sans:
     'Inter Variable', Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -106,6 +122,21 @@
   --color-load: 167 139 250; /* #A78BFA */
   --color-coolant: 244 114 182; /* #F472B6 */
   --color-map-casing: 10 12 15; /* #0A0C0F */
+
+  --color-map-land: 14 18 22; /* #0E1216 = sunken */
+  --color-map-area: 18 22 27; /* #12161B */
+  --color-map-green: 15 26 23; /* #0F1A17 */
+  --color-map-water: 12 30 42; /* #0C1E2A */
+  --color-map-building: 23 28 34; /* #171C22 */
+  --color-map-road: 36 43 52; /* #242B34 */
+  --color-map-road-major: 52 60 72; /* #343C48 */
+  --color-map-road-casing: 14 18 22; /* #0E1216: no visible casing */
+  --color-map-rail: 44 51 61; /* #2C333D */
+  --color-map-boundary: 72 82 95; /* #48525F */
+  --color-map-label: 140 150 164; /* #8C96A4 */
+  --color-map-label-strong: 198 205 214; /* #C6CDD6 */
+  --color-map-label-water: 84 128 150; /* #548096 */
+  --color-map-halo: 14 18 22; /* #0E1216 */
 
   --shadow-sm: 0 0 #0000;
   --shadow: 0 0 #0000;
