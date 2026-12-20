@@ -78,7 +78,7 @@ func DeviceCreateOrUpdate(device *Device) error {
 		"profileTankUsed":     device.ProfileTankUsed,
 		"profileVe":           device.ProfileVe,
 		"profileVehicleType":  device.ProfileVehicleType,
-		"v":                   device.Version,
+		"version":             device.Version,
 	}
 
 	return DBSQLite.Model(&existingDevice).Updates(updates).Error
