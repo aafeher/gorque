@@ -22,6 +22,11 @@ const routes = [
   },
 ];
 
+// Development-only page with all UI building blocks; the block is dropped from production builds.
+if (import.meta.env.DEV) {
+  routes.push({ path: '/dev/ui', component: () => import('../components/dev/UiGallery.vue') });
+}
+
 const router = createRouter({
   history: createWebHistory(),
   routes,
