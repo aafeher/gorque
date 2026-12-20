@@ -11,34 +11,53 @@ export const useMapStore = defineStore('map', () => {
   const currentDeviceId = ref(null);
   const currentSessionId = ref(null);
 
-  async function fetchMapData(deviceId, sessionId) {
+  // The route being fetched: the map and the route summary ask for the same one at the same
+  // time and share one request; an answer for a route no longer wanted is dropped.
+  let pending = null;
+  let pendingKey = null;
+
+  function fetchMapData(deviceId, sessionId) {
     if (
       initialized.value &&
       currentDeviceId.value === deviceId &&
       currentSessionId.value === sessionId &&
       Object.keys(dataMap.value.data).length > 0
     ) {
-      return;
+      return Promise.resolve();
     }
+    const key = `${deviceId}/${sessionId}`;
+    if (pending && pendingKey === key) return pending;
 
+    pendingKey = key;
     loading.value = true;
     error.value = null;
-
-    try {
-      const data = await api.getSessionData(deviceId, sessionId);
-      dataMap.value = data;
-      currentDeviceId.value = deviceId;
-      currentSessionId.value = sessionId;
-      initialized.value = true;
-    } catch (err) {
-      error.value = err.message;
-      console.error(err);
-    } finally {
-      loading.value = false;
-    }
+    pending = (async () => {
+      try {
+        const data = await api.getSessionData(deviceId, sessionId);
+        if (pendingKey !== key) return;
+        dataMap.value = data;
+        currentDeviceId.value = deviceId;
+        currentSessionId.value = sessionId;
+        initialized.value = true;
+      } catch (err) {
+        if (pendingKey !== key) return;
+        error.value = err.message;
+        console.error(err);
+      } finally {
+        if (pendingKey === key) {
+          loading.value = false;
+          pending = null;
+          pendingKey = null;
+        }
+      }
+    })();
+    return pending;
   }
 
   function resetState() {
+    pending = null;
+    pendingKey = null;
+    loading.value = false;
     dataMap.value = { center: [0.0, 0.0], coords: [], data: {} };
     initialized.value = false;
     error.value = null;

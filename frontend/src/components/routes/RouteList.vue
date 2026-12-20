@@ -2,7 +2,7 @@
   // Search box and the routes grouped by day. Keyboard: "/" focuses the search; in the
   // search, Down goes to the first result, Enter opens it, Escape clears; in the list the
   // arrow keys, Home and End move, Enter or Space opens. The list is one Tab stop.
-  import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+  import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
   import { Search, X } from '@lucide/vue';
   import BaseButton from '../ui/BaseButton.vue';
   import { filterRoutes, groupByDay } from './routeFormat';
@@ -30,6 +30,24 @@
   );
 
   const rows = () => [...(list.value?.querySelectorAll('[data-route-id]') || [])];
+
+  // The selected route is kept in the list's view: on opening a link, and when it is chosen
+  // from outside the list (the header's earlier/later buttons, Back). Only the list
+  // scrolls, never the page.
+  watch(
+    () => props.selectedId,
+    async (id) => {
+      await nextTick();
+      const row = id && list.value?.querySelector(`[data-route-id="${CSS.escape(id)}"]`);
+      if (!row) return;
+      const box = list.value.getBoundingClientRect();
+      const r = row.getBoundingClientRect();
+      const header = row.closest('[role=group]')?.querySelector('h3')?.offsetHeight || 0;
+      if (r.top < box.top + header) list.value.scrollTop -= box.top + header - r.top + 4;
+      else if (r.bottom > box.bottom) list.value.scrollTop += r.bottom - box.bottom + 4;
+    },
+    { immediate: true, flush: 'post' }
+  );
 
   function select(route) {
     emit('select', route);

@@ -14,7 +14,7 @@
   import VehiclePicker from './VehiclePicker.vue';
   import { toRoutes } from './routeFormat';
 
-  const emit = defineEmits(['vehicle-selected', 'route-selected']);
+  const emit = defineEmits(['vehicle-selected', 'route-selected', 'routes-changed']);
   const route = useRoute();
   const router = useRouter();
 
@@ -29,6 +29,8 @@
   const routeId = ref(null);
 
   const routes = computed(() => toRoutes(sessions.value));
+  // The page steps through them (earlier / later route).
+  watch(routes, (list) => emit('routes-changed', list), { immediate: true });
 
   function setQuery(changes, { push = false } = {}) {
     const query = { ...route.query, ...changes };

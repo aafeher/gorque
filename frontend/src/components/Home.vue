@@ -1,8 +1,11 @@
 <script setup>
   import { ref, computed } from 'vue';
+  import { useRoute, useRouter } from 'vue-router';
   import { Car, ChartLine, Map as MapIcon } from '@lucide/vue';
   import { formatDate, formatTime } from '@/utils/time-utils';
   import RoutePicker from './routes/RoutePicker.vue';
+  import RouteHeader from './routes/RouteHeader.vue';
+  import RouteSummary from './routes/RouteSummary.vue';
   import DataMap from './DataMap.vue';
   import DataChart from './DataChart.vue';
 
@@ -20,6 +23,26 @@
   const selectedSessionId = ref(null);
   const selectedDevice = ref(null);
   const selectedSession = ref(null);
+
+  // The routes of the vehicle, newest first, for the header's earlier / later buttons.
+  const routeItems = ref([]);
+  const currentIndex = computed(() =>
+    routeItems.value.findIndex((item) => item.id === selectedSessionId.value)
+  );
+  const currentItem = computed(() => routeItems.value[currentIndex.value] || null);
+  const earlierItem = computed(() =>
+    currentIndex.value < 0 ? null : routeItems.value[currentIndex.value + 1] || null
+  );
+  const laterItem = computed(() =>
+    currentIndex.value <= 0 ? null : routeItems.value[currentIndex.value - 1] || null
+  );
+
+  const route = useRoute();
+  const router = useRouter();
+  // The route panel follows the URL, so stepping is just a new ?route= (and Back undoes it).
+  const goToRoute = (item) => {
+    if (item) router.push({ query: { ...route.query, route: item.id } });
+  };
 
   const activeTab = ref('map');
   const tabs = [
@@ -101,11 +124,28 @@
               class="min-h-0 flex-1"
               @vehicle-selected="handleDeviceSelected"
               @route-selected="handleSessionSelected"
+              @routes-changed="routeItems = $event"
             />
           </div>
 
           <!-- Right side content -->
           <div class="min-w-0 flex-1 space-y-6">
+            <!-- Route header and summary -->
+            <div v-if="selectedDeviceId && currentItem" class="space-y-4">
+              <RouteHeader
+                :vehicle-name="selectedDevice?.ProfileName || ''"
+                :item="currentItem"
+                :earlier="earlierItem"
+                :later="laterItem"
+                @go="goToRoute"
+              />
+              <RouteSummary
+                :device-id="selectedDeviceId"
+                :session-id="currentItem.id"
+                :session="selectedSession"
+              />
+            </div>
+
             <!-- Tabs -->
             <div class="bg-surface border border-line overflow-hidden shadow-sm rounded-lg">
               <div class="flex">
