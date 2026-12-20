@@ -4,6 +4,7 @@
   import { setLucideProps } from '@lucide/vue';
   import { api, authToken } from '@/api/client';
   import AppRail from './components/shell/AppRail.vue';
+  import AppTabBar from './components/shell/AppTabBar.vue';
   import AppTopBar from './components/shell/AppTopBar.vue';
 
   // One icon set for the whole app; thin strokes as in the mockups.
@@ -60,6 +61,7 @@
         @authenticated="handleAuthenticated"
         @logout="logout"
       />
+      <AppTabBar v-if="token" class="md:hidden" />
     </div>
   </div>
 </template>

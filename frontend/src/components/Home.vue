@@ -83,7 +83,7 @@
 </script>
 
 <template>
-  <div class="min-h-screen flex flex-col bg-canvas">
+  <div class="flex flex-col">
     <!-- Main content -->
     <main class="flex-grow">
       <div v-if="!token" class="max-w-md mx-auto mt-10 px-4 sm:px-6 lg:px-8">

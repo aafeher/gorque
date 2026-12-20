@@ -1,6 +1,7 @@
 <script setup>
-  // Top bar for signed-out pages, and for signed-in pages on small screens until the
-  // mobile tab bar (step 2.2) arrives.
+  // Top bar for signed-out pages, and for signed-in pages on small screens, where the
+  // pages themselves are in the tab bar at the bottom and this bar keeps the theme switch
+  // and the account menu.
   import { Moon, Sun } from '@lucide/vue';
   import { useTheme } from '@/composables/useTheme';
   import BaseButton from '../ui/BaseButton.vue';
@@ -17,13 +18,21 @@
 
 <template>
   <header class="flex h-14 items-center gap-2 border-b border-line bg-rail px-4">
-    <router-link to="/" class="flex items-center gap-2 text-fg" aria-label="gorque home">
-      <span
-        class="flex h-8 w-8 items-center justify-center rounded bg-accent text-base font-bold text-accent-fg"
-        aria-hidden="true"
-        >g</span
+    <!-- custom: the logo never gets aria-current, only the Dashboard tab does -->
+    <router-link v-slot="{ href, navigate }" to="/" custom>
+      <a
+        :href="href"
+        class="flex items-center gap-2 text-fg"
+        aria-label="gorque home"
+        @click="navigate"
       >
-      <span class="text-base font-semibold">gorque</span>
+        <span
+          class="flex h-8 w-8 items-center justify-center rounded bg-accent text-base font-bold text-accent-fg"
+          aria-hidden="true"
+          >g</span
+        >
+        <span class="text-base font-semibold">gorque</span>
+      </a>
     </router-link>
     <div class="flex-1" />
     <button
