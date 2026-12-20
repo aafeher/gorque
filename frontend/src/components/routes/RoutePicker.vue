@@ -2,7 +2,8 @@
   // Vehicle picker and route list in one panel. Loads the vehicles and the chosen vehicle's
   // routes, and keeps the choice in the URL (?vehicle=…&route=…), so a reload or a shared
   // link opens the same route. Picking a route adds a history entry, so Back returns to
-  // the route before.
+  // the route before. With autoSelect (wide screens) the newest route opens when none is
+  // named; on a phone the list comes first.
   import { computed, onMounted, ref, watch } from 'vue';
   import { useRoute, useRouter } from 'vue-router';
   import { Car, CircleAlert, Route as RouteIcon } from '@lucide/vue';
@@ -14,6 +15,9 @@
   import VehiclePicker from './VehiclePicker.vue';
   import { toRoutes } from './routeFormat';
 
+  const props = defineProps({
+    autoSelect: { type: Boolean, default: false },
+  });
   const emit = defineEmits(['vehicle-selected', 'route-selected', 'routes-changed']);
   const route = useRoute();
   const router = useRouter();
@@ -35,7 +39,7 @@
   function setQuery(changes, { push = false } = {}) {
     const query = { ...route.query, ...changes };
     for (const key of Object.keys(query)) if (query[key] == null) delete query[key];
-    (push ? router.push : router.replace)({ query });
+    return (push ? router.push : router.replace)({ query });
   }
 
   async function loadVehicles() {
@@ -62,7 +66,8 @@
       sessions.value = data?.sessions || [];
       routesState.value = 'ready';
       const match = wantedRoute && routes.value.find((r) => r.id === wantedRoute);
-      if (match) selectRoute(match);
+      const pick = match || (props.autoSelect ? routes.value[0] : null);
+      if (pick) selectRoute(pick);
       else if (wantedRoute) setQuery({ route: null });
     } catch (err) {
       if (vehicleId.value !== id) return;
@@ -80,11 +85,15 @@
     loadRoutes(vehicle.DeviceID, { wantedRoute });
   }
 
-  function selectRoute(item, { push = false } = {}) {
-    if (item.id === routeId.value) return;
+  async function selectRoute(item, { push = false } = {}) {
+    const changed = item.id !== routeId.value;
     routeId.value = item.id;
-    emit('route-selected', item.session);
-    if (route.query.route !== item.id) setQuery({ route: item.id }, { push });
+    // The URL first (also when the route stays: the rail's Dashboard link drops it), and
+    // only then the page changes: the router keeps the list's scroll position for Back.
+    if (route.query.route !== item.id || route.query.vehicle !== vehicleId.value) {
+      await setQuery({ vehicle: vehicleId.value, route: item.id }, { push });
+    }
+    if (changed && routeId.value === item.id) emit('route-selected', item.session);
   }
 
   // Back and forward: the URL changes, the panel follows.
@@ -93,11 +102,22 @@
     (wanted) => {
       if (routesState.value !== 'ready' || (wanted || null) === routeId.value) return;
       const match = wanted && routes.value.find((r) => r.id === wanted);
-      if (match) {
-        selectRoute(match);
+      const pick = match || (props.autoSelect ? routes.value[0] : null);
+      if (pick) {
+        selectRoute(pick);
       } else {
         routeId.value = null;
         emit('route-selected', null);
+      }
+    }
+  );
+
+  // The window got wide enough to show a route next to the list: open the newest.
+  watch(
+    () => props.autoSelect,
+    (on) => {
+      if (on && routesState.value === 'ready' && !routeId.value && routes.value[0]) {
+        selectRoute(routes.value[0]);
       }
     }
   );

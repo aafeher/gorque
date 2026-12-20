@@ -213,7 +213,8 @@
 </script>
 
 <template>
-  <div class="relative h-[400px] w-full">
+  <!-- Sized by the page (the parent gives the height). -->
+  <div class="relative h-full w-full">
     <div
       v-if="mapStore.loading"
       class="absolute inset-0 flex items-center justify-center bg-surface/80 z-10"

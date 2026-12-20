@@ -1,7 +1,7 @@
 <script setup>
   // Title of the selected route ("Sat, Jun 21, 2025 · 12:44 – 13:18") under the vehicle name,
   // with buttons to step to the earlier or the later route.
-  import { ChevronLeft, ChevronRight } from '@lucide/vue';
+  import { ArrowLeft, ChevronLeft, ChevronRight } from '@lucide/vue';
 
   defineProps({
     vehicleName: { type: String, default: '' },
@@ -10,7 +10,8 @@
     earlier: { type: Object, default: null },
     later: { type: Object, default: null },
   });
-  const emit = defineEmits(['go']);
+  // back: on a phone, return to the route list.
+  const emit = defineEmits(['go', 'back']);
 
   const stepClass =
     'inline-flex h-10 w-10 items-center justify-center rounded border border-line bg-surface text-fg-secondary transition-colors hover:bg-raised hover:text-fg disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-surface';
@@ -19,6 +20,14 @@
 <template>
   <header class="flex items-end justify-between gap-3">
     <div class="min-w-0">
+      <button
+        type="button"
+        class="-ml-2 mb-1 inline-flex h-10 items-center gap-1.5 rounded px-2 text-sm font-medium text-accent hover:bg-raised lg:hidden"
+        @click="emit('back')"
+      >
+        <ArrowLeft class="h-4 w-4" aria-hidden="true" />
+        Routes
+      </button>
       <p v-if="vehicleName" class="truncate text-xs text-muted">{{ vehicleName }}</p>
       <!-- On small screens the time range goes on a line of its own. -->
       <h1 class="mt-1 text-xl font-semibold tracking-tight text-fg">

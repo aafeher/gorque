@@ -253,7 +253,8 @@
 </script>
 
 <template>
-  <div class="relative w-full">
+  <!-- The minimum height gives the loading, error and empty notes room. -->
+  <div class="relative min-h-[240px] w-full">
     <div
       v-if="chartStore.loading || chartStore.configLoading"
       class="absolute inset-0 flex items-center justify-center bg-surface/80 z-10"
@@ -294,8 +295,8 @@
         Object.keys(chartStore.chartData).length > 0
       "
     >
-      <div v-if="chartStore.chartConfigurations.length > 0">
-        <div v-for="chart in chartStore.allChartSeries" :key="chart.id" class="mb-8 h-[400px]">
+      <div v-if="chartStore.chartConfigurations.length > 0" class="space-y-6">
+        <div v-for="chart in chartStore.allChartSeries" :key="chart.id" class="h-[300px]">
           <VueApexCharts
             width="100%"
             height="100%"

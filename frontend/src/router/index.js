@@ -31,6 +31,18 @@ if (import.meta.env.DEV) {
 const router = createRouter({
   history: createWebHistory(),
   routes,
+  scrollBehavior(to, from, savedPosition) {
+    // Back and forward: where that page was left (on a phone, the route list too).
+    if (savedPosition) return savedPosition;
+    // Another page: from the top.
+    if (to.path !== from.path) return { top: 0 };
+    // Dashboard on a phone: a route opened from the list starts at the top.
+    if (!from.query.route && to.query.route && !window.matchMedia('(min-width: 1024px)').matches) {
+      return { top: 0 };
+    }
+    // Another route or vehicle on a wide screen: stay where you are.
+    return false;
+  },
 });
 
 router.beforeEach((to, from, next) => {

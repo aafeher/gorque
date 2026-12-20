@@ -1,23 +1,32 @@
 <script setup>
-  import { ref, computed } from 'vue';
+  // The dashboard: the vehicle and route list on the left; on the right the selected
+  // route's header, summary tiles, map and charts one under the other, and the vehicle's
+  // details. On a phone the list and the route are two screens: picking a route opens it,
+  // "Routes" goes back to the list.
+  import { computed, ref } from 'vue';
   import { useRoute, useRouter } from 'vue-router';
-  import { Car, ChartLine, Map as MapIcon } from '@lucide/vue';
-  import { formatDate, formatTime } from '@/utils/time-utils';
+  import { Route as RouteIcon } from '@lucide/vue';
+  import { useMediaQuery } from '@/composables/useMediaQuery';
+  import BaseEmptyState from './ui/BaseEmptyState.vue';
   import RoutePicker from './routes/RoutePicker.vue';
   import RouteHeader from './routes/RouteHeader.vue';
   import RouteSummary from './routes/RouteSummary.vue';
+  import VehicleDetails from './routes/VehicleDetails.vue';
   import DataMap from './DataMap.vue';
   import DataChart from './DataChart.vue';
 
-  const props = defineProps({
+  defineProps({
     // null for a moment while signing out, before the sign-in page takes over.
     token: {
       type: String,
       default: null,
     },
   });
+  // Declared so the listeners App passes to every page do not land on the root element.
+  defineEmits(['authenticated', 'logout']);
 
-  const emit = defineEmits(['authenticated', 'logout']);
+  // Same breakpoint as Tailwind's lg: list and route side by side.
+  const isWide = useMediaQuery('(min-width: 1024px)');
 
   const selectedDeviceId = ref(null);
   const selectedSessionId = ref(null);
@@ -44,48 +53,16 @@
     if (item) router.push({ query: { ...route.query, route: item.id } });
   };
 
-  const activeTab = ref('map');
-  const tabs = [
-    {
-      id: 'vehicle',
-      icon: Car,
-      name: 'Vehicle info',
-    },
-    {
-      id: 'map',
-      icon: MapIcon,
-      name: 'Route',
-    },
-    {
-      id: 'chart',
-      icon: ChartLine,
-      name: 'Charts',
-    },
-  ];
+  // Phone: back to the list. When the list is the page before, step back in history, so
+  // Forward opens the route again; otherwise (a shared link) go to the list.
+  const backToRoutes = () => {
+    const previous = router.options.history.state?.back;
+    const [path, search = ''] = typeof previous === 'string' ? previous.split('?') : [];
+    if (path === route.path && !new URLSearchParams(search).get('route')) router.back();
+    else router.push({ query: { ...route.query, route: undefined } });
+  };
 
-  const filteredDeviceDetails = computed(() => {
-    if (!selectedDevice.value) return {};
-
-    const excludedKeys = [
-      'DeviceID',
-      'ProfileName',
-      'ProfileVehicleType',
-      'LicensePlate',
-      'EngineType',
-      'ManufactureYear',
-      'RegisterDate',
-      'Status',
-    ];
-    const details = {};
-
-    Object.keys(selectedDevice.value).forEach((key) => {
-      if (!excludedKeys.includes(key)) {
-        details[key] = selectedDevice.value[key];
-      }
-    });
-
-    return details;
-  });
+  // Where the page scrolls on the way between list and route: the router's scrollBehavior.
 
   const handleDeviceSelected = (device) => {
     if (selectedDeviceId.value !== device.DeviceID) {
@@ -100,164 +77,73 @@
     selectedSessionId.value = session ? String(session.SessionID) : null;
     selectedSession.value = session;
   };
-
-  function handleAuthenticated() {
-    emit('authenticated');
-  }
 </script>
 
 <template>
-  <div class="flex flex-col">
-    <!-- Main content -->
-    <main class="flex-grow">
-      <div v-if="!token" class="max-w-md mx-auto mt-10 px-4 sm:px-6 lg:px-8">
-        <router-view @authenticated="handleAuthenticated" />
-      </div>
+  <div v-if="token" class="flex flex-col lg:flex-row lg:items-start">
+    <!-- Vehicle and routes: a full-height column on wide screens, the first screen on a phone -->
+    <div
+      class="flex-col p-4 lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-[300px] lg:flex-none lg:border-r lg:border-line lg:bg-rail"
+      :class="currentItem ? 'hidden' : 'flex'"
+    >
+      <RoutePicker
+        class="min-h-0 flex-1"
+        :auto-select="isWide"
+        @vehicle-selected="handleDeviceSelected"
+        @route-selected="handleSessionSelected"
+        @routes-changed="routeItems = $event"
+      />
+    </div>
 
-      <div v-else class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        <div class="flex flex-col lg:flex-row lg:items-start gap-6">
-          <!-- Left side panel: vehicle and routes -->
-          <div
-            class="flex max-h-[440px] flex-col rounded-lg border border-line bg-surface p-3 shadow-sm lg:sticky lg:top-6 lg:h-[calc(100vh-3rem)] lg:max-h-none lg:w-[300px] lg:flex-none"
+    <main class="min-w-0 flex-1 lg:block" :class="currentItem ? 'block' : 'hidden'">
+      <div class="mx-auto max-w-[1600px] space-y-4 px-4 pb-8 pt-3 sm:px-6 lg:pt-5">
+        <template v-if="currentItem">
+          <RouteHeader
+            :vehicle-name="selectedDevice?.ProfileName || ''"
+            :item="currentItem"
+            :earlier="earlierItem"
+            :later="laterItem"
+            @go="goToRoute"
+            @back="backToRoutes"
+          />
+          <RouteSummary
+            :device-id="selectedDeviceId"
+            :session-id="currentItem.id"
+            :session="selectedSession"
+          />
+
+          <section
+            aria-label="Route map"
+            class="h-[300px] overflow-hidden rounded-lg border border-line bg-surface shadow-sm sm:h-[380px] lg:h-[clamp(360px,55vh,620px)]"
           >
-            <RoutePicker
-              class="min-h-0 flex-1"
-              @vehicle-selected="handleDeviceSelected"
-              @route-selected="handleSessionSelected"
-              @routes-changed="routeItems = $event"
+            <DataMap :selected-device-id="selectedDeviceId" :selected-session-id="currentItem.id" />
+          </section>
+
+          <section
+            aria-labelledby="telemetry-title"
+            class="rounded-lg border border-line bg-surface p-4 shadow-sm"
+          >
+            <h2 id="telemetry-title" class="mb-3 text-[15px] font-semibold text-fg">Telemetry</h2>
+            <DataChart
+              :selected-device-id="selectedDeviceId"
+              :selected-session-id="currentItem.id"
             />
-          </div>
+          </section>
+        </template>
 
-          <!-- Right side content -->
-          <div class="min-w-0 flex-1 space-y-6">
-            <!-- Route header and summary -->
-            <div v-if="selectedDeviceId && currentItem" class="space-y-4">
-              <RouteHeader
-                :vehicle-name="selectedDevice?.ProfileName || ''"
-                :item="currentItem"
-                :earlier="earlierItem"
-                :later="laterItem"
-                @go="goToRoute"
-              />
-              <RouteSummary
-                :device-id="selectedDeviceId"
-                :session-id="currentItem.id"
-                :session="selectedSession"
-              />
-            </div>
+        <BaseEmptyState
+          v-else
+          :icon="RouteIcon"
+          class="rounded-lg border border-dashed border-line py-16"
+          :title="routeItems.length ? 'Pick a route' : 'No route to show'"
+          :description="
+            routeItems.length
+              ? 'Choose a route from the list to see its map and charts.'
+              : 'Routes appear here after an upload from Torque.'
+          "
+        />
 
-            <!-- Tabs -->
-            <div class="bg-surface border border-line overflow-hidden shadow-sm rounded-lg">
-              <div class="flex">
-                <button
-                  v-for="tab in tabs"
-                  :key="tab.id"
-                  @click="activeTab = tab.id"
-                  :class="[
-                    'flex-1 py-4 px-4 text-center font-medium transition-all duration-200 text-sm rounded-t-lg border-b-2',
-                    activeTab === tab.id
-                      ? 'text-fg bg-raised border-accent'
-                      : 'text-muted border-transparent hover:bg-raised hover:text-fg',
-                  ]"
-                >
-                  <component
-                    :is="tab.icon"
-                    class="inline-block h-4 w-4 align-text-bottom"
-                    aria-hidden="true"
-                  />
-                  {{ tab.name }}
-                </button>
-              </div>
-
-              <!-- Content container -->
-              <div class="p-1">
-                <!-- Vehicle info content -->
-                <div v-if="activeTab === 'vehicle'" class="p-1">
-                  <!-- Device data -->
-                  <div
-                    v-if="selectedDevice"
-                    class="bg-surface border border-line overflow-hidden shadow-sm rounded-lg"
-                  >
-                    <div
-                      class="px-4 py-5 sm:px-6 border-b border-line flex justify-between items-center"
-                    >
-                      <h3 class="text-lg font-medium leading-6 text-fg">
-                        {{ selectedDevice.ProfileName || 'N/A' }}
-                      </h3>
-                      <span
-                        class="bg-raised border border-line text-fg-secondary text-xs font-medium font-mono px-2.5 py-1 rounded"
-                      >
-                        ID: {{ selectedDevice.DeviceID }}
-                      </span>
-                    </div>
-                    <div class="p-6">
-                      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                        <div
-                          v-for="(value, key) in filteredDeviceDetails"
-                          :key="key"
-                          class="bg-raised p-3 rounded-lg"
-                        >
-                          <p class="text-sm text-subtle">{{ key }}</p>
-                          <p class="text-md font-medium text-fg font-mono break-words">
-                            {{ value || 'N/A' }}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Map content -->
-                <div v-if="activeTab === 'map'" class="p-1">
-                  <div
-                    class="px-4 py-5 sm:px-6 border-b border-line flex justify-between items-center rounded-t-lg"
-                  >
-                    <h3 class="text-lg font-medium leading-6 text-fg">Map</h3>
-                    <span
-                      class="bg-raised border border-line text-fg-secondary text-xs font-medium font-mono px-2.5 py-1 rounded"
-                      v-if="selectedDeviceId && selectedSessionId"
-                    >
-                      {{ formatDate(selectedSession.StartTime) }}
-                      {{ formatTime(selectedSession.StartTime) }}-{{
-                        formatTime(selectedSession.EndTime)
-                      }}
-                    </span>
-                    <span
-                      class="bg-raised border border-line text-fg-secondary text-xs font-medium font-mono px-2.5 py-1 rounded"
-                      v-if="selectedDeviceId && selectedSessionId"
-                    >
-                      ID: {{ selectedSessionId }}
-                    </span>
-                  </div>
-                  <DataMap
-                    :selectedDeviceId="selectedDeviceId"
-                    :selectedSessionId="selectedSessionId"
-                    class="rounded-b-lg overflow-hidden"
-                  />
-                </div>
-
-                <!-- Charts content -->
-                <div v-if="activeTab === 'chart'" class="p-1">
-                  <div
-                    class="px-4 py-5 sm:px-6 border-b border-line flex justify-between items-center rounded-t-lg"
-                  >
-                    <h3 class="text-lg font-medium leading-6 text-fg">Charts</h3>
-                  </div>
-                  <div class="p-4 bg-surface rounded-b-lg">
-                    <DataChart
-                      v-if="selectedDeviceId && selectedSessionId"
-                      :selectedDeviceId="selectedDeviceId"
-                      :selectedSessionId="selectedSessionId"
-                    />
-                    <p v-else class="text-subtle p-4 text-center">
-                      Select a vehicle and route to view the chart
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+        <VehicleDetails v-if="selectedDevice" :device="selectedDevice" />
       </div>
     </main>
   </div>

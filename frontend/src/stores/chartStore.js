@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import { api } from '@/api/client';
+import { useMapStore } from '@/stores/mapStore';
 
 export const useChartStore = defineStore('chart', () => {
   const chartData = ref({});
@@ -175,6 +176,9 @@ export const useChartStore = defineStore('chart', () => {
     }
   }
 
+  // The newest request; an older one that finishes later changes nothing.
+  let latestRequest = 0;
+
   async function fetchChartData(deviceId, sessionId) {
     if (
       initialized.value &&
@@ -184,13 +188,22 @@ export const useChartStore = defineStore('chart', () => {
       return;
     }
 
+    const request = ++latestRequest;
     loading.value = true;
     error.value = null;
 
     try {
       await fetchChartConfigurations(deviceId, sessionId);
 
-      const data = await api.getSessionData(deviceId, sessionId);
+      // The route's records come from the map store: the map, the summary tiles and the
+      // charts all use one download.
+      const mapStore = useMapStore();
+      await mapStore.fetchMapData(deviceId, sessionId);
+      if (request !== latestRequest) return;
+      if (mapStore.currentDeviceId !== deviceId || mapStore.currentSessionId !== sessionId) {
+        throw new Error(mapStore.error || 'Could not load the route data');
+      }
+      const data = mapStore.dataMap;
       console.log('Chart data response:', data);
 
       if (data && data.data) {
@@ -213,10 +226,11 @@ export const useChartStore = defineStore('chart', () => {
         setFallbackConfiguration();
       }
     } catch (err) {
+      if (request !== latestRequest) return;
       error.value = err.message;
       console.error('Error fetching chart data:', err);
     } finally {
-      loading.value = false;
+      if (request === latestRequest) loading.value = false;
     }
   }
 
