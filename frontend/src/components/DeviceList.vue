@@ -103,7 +103,7 @@
               <p v-if="device.ProfileVehicleType" class="text-sm text-muted">
                 {{ device.ProfileVehicleType }}
               </p>
-              <p class="text-xs text-subtle" :title="device.DeviceID">
+              <p class="text-xs text-subtle font-mono" :title="device.DeviceID">
                 ID: {{ shortenDeviceId(device.DeviceID) }}
               </p>
             </div>

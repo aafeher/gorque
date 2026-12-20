@@ -45,6 +45,10 @@ export default {
           5: token('speed-5'),
         },
       },
+      fontFamily: {
+        sans: 'var(--font-sans)',
+        mono: 'var(--font-mono)',
+      },
       // Sharp corners (R5): chips 3px, controls 4px, cards 6px; only dots and avatars stay round.
       borderRadius: {
         sm: 'var(--radius-sm)',

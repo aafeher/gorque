@@ -104,7 +104,7 @@
         <div class="bg-surface border border-line shadow-sm rounded-lg p-4">
           <h2 class="text-lg font-semibold mb-3 text-fg">Profile data</h2>
           <p class="mb-2 text-fg-secondary">
-            <strong class="text-fg">ID:</strong> {{ profile.id }}
+            <strong class="text-fg">ID:</strong> <span class="font-mono">{{ profile.id }}</span>
           </p>
           <p class="mb-2 text-fg-secondary">
             <strong class="text-fg">Name:</strong> {{ profile.name }}

@@ -52,8 +52,18 @@
     ];
   }
 
+  // ApexCharts writes the font into SVG attributes, so it needs the resolved stacks.
+  function chartFonts() {
+    const style = getComputedStyle(document.documentElement);
+    return {
+      sans: style.getPropertyValue('--font-sans').trim(),
+      mono: style.getPropertyValue('--font-mono').trim(),
+    };
+  }
+
   function getChartOptions(chart) {
     const isDark = document.documentElement.classList.contains('dark');
+    const fonts = chartFonts();
 
     return {
       chart: {
@@ -66,6 +76,7 @@
           enabled: true,
         },
         background: 'transparent',
+        fontFamily: fonts.sans,
         foreColor: isDark ? '#d1d5db' : '#374151',
       },
       stroke: {
@@ -92,6 +103,7 @@
           format: 'yyyy-MM-dd HH:mm:ss',
           style: {
             colors: isDark ? '#d1d5db' : '#4b5563',
+            fontFamily: fonts.mono,
           },
         },
       },
@@ -105,6 +117,7 @@
         labels: {
           style: {
             colors: isDark ? '#d1d5db' : '#4b5563',
+            fontFamily: fonts.mono,
           },
         },
       },
@@ -134,6 +147,7 @@
 
   const chartOptions = computed(() => {
     const isDark = document.documentElement.classList.contains('dark');
+    const fonts = chartFonts();
 
     return {
       chart: {
@@ -146,6 +160,7 @@
           enabled: true,
         },
         background: 'transparent',
+        fontFamily: fonts.sans,
         foreColor: isDark ? '#d1d5db' : '#374151',
       },
       stroke: {
@@ -172,6 +187,7 @@
           format: 'yyyy-MM-dd HH:mm:ss',
           style: {
             colors: isDark ? '#d1d5db' : '#4b5563',
+            fontFamily: fonts.mono,
           },
         },
       },
@@ -185,6 +201,7 @@
         labels: {
           style: {
             colors: isDark ? '#d1d5db' : '#4b5563',
+            fontFamily: fonts.mono,
           },
         },
       },

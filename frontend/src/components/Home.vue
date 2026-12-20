@@ -161,7 +161,7 @@
                         {{ selectedDevice.ProfileName || 'N/A' }}
                       </h3>
                       <span
-                        class="bg-raised border border-line text-fg-secondary text-xs font-medium px-2.5 py-1 rounded"
+                        class="bg-raised border border-line text-fg-secondary text-xs font-medium font-mono px-2.5 py-1 rounded"
                       >
                         ID: {{ selectedDevice.DeviceID }}
                       </span>
@@ -174,7 +174,7 @@
                           class="bg-raised p-3 rounded-lg"
                         >
                           <p class="text-sm text-subtle">{{ key }}</p>
-                          <p class="text-md font-medium text-fg">
+                          <p class="text-md font-medium text-fg font-mono break-words">
                             {{ value || 'N/A' }}
                           </p>
                         </div>
@@ -190,7 +190,7 @@
                   >
                     <h3 class="text-lg font-medium leading-6 text-fg">Map</h3>
                     <span
-                      class="bg-raised border border-line text-fg-secondary text-xs font-medium px-2.5 py-1 rounded"
+                      class="bg-raised border border-line text-fg-secondary text-xs font-medium font-mono px-2.5 py-1 rounded"
                       v-if="selectedDeviceId && selectedSessionId"
                     >
                       {{ formatDate(selectedSession.StartTime) }}
@@ -199,7 +199,7 @@
                       }}
                     </span>
                     <span
-                      class="bg-raised border border-line text-fg-secondary text-xs font-medium px-2.5 py-1 rounded"
+                      class="bg-raised border border-line text-fg-secondary text-xs font-medium font-mono px-2.5 py-1 rounded"
                       v-if="selectedDeviceId && selectedSessionId"
                     >
                       ID: {{ selectedSessionId }}

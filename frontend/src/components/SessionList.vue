@@ -118,12 +118,12 @@
               <div class="bg-raised p-2 rounded-full">&#128338;</div>
             </div>
             <div class="flex-grow">
-              <h3 class="text-base font-medium text-fg">
+              <h3 class="text-base font-medium text-fg font-mono">
                 {{ formatDate(session.StartTime) }} {{ formatTime(session.StartTime) }}-{{
                   formatTime(session.EndTime)
                 }}
               </h3>
-              <p class="text-xs text-subtle" :title="session.SessionID">
+              <p class="text-xs text-subtle font-mono" :title="session.SessionID">
                 ID: {{ shortenSessionId(session.SessionID) }}
               </p>
               <p v-if="session.Details" class="text-xs text-subtle">
