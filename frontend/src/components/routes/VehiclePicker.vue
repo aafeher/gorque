@@ -3,7 +3,7 @@
   import { computed } from 'vue';
   import { Car, Check, ChevronsUpDown } from '@lucide/vue';
   import BaseMenu from '../ui/BaseMenu.vue';
-  import { vehicleSummary } from './routeFormat';
+  import { vehicleSummary } from './vehicleProfile';
 
   const props = defineProps({
     vehicles: { type: Array, required: true },

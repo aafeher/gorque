@@ -109,12 +109,3 @@ export function groupByDay(routes) {
   }
   return groups;
 }
-
-// "1.8 L · d00b33…" for the vehicle picker.
-export function vehicleSummary(device) {
-  const parts = [];
-  const litres = Number(device?.ProfileDisplacement);
-  if (litres > 0) parts.push(`${litres.toFixed(1)} L`);
-  if (device?.DeviceID) parts.push(`${device.DeviceID.slice(0, 6)}…`);
-  return parts.join(' · ');
-}
