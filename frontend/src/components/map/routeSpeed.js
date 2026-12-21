@@ -48,6 +48,7 @@ function isGap(a, b) {
 
 // data: the records of GET /data. Returns
 // { route: GeoJSON FeatureCollection, points: [[lng, lat], …] in time order,
+//   startAt, endAt: Dates of the first and last fix (null without fixes),
 //   source: 'obd' | 'gps' | null, bands: [1–5 present], hasUnknown, hasGap }.
 export function speedRoute(data) {
   const records = toRecords(data);
@@ -85,6 +86,8 @@ export function speedRoute(data) {
   return {
     route: { type: 'FeatureCollection', features },
     points: fixes.map(lngLat),
+    startAt: fixes.length ? new Date(fixes[0].t) : null,
+    endAt: fixes.length ? new Date(fixes[fixes.length - 1].t) : null,
     source: hasSpeed ? (key === 'obdSpeed' ? 'obd' : 'gps') : null,
     bands: [...new Set(solid.map((f) => f.properties.band).filter((b) => b > 0))].sort(),
     hasUnknown: hasSpeed && solid.some((f) => f.properties.band === BAND_UNKNOWN),

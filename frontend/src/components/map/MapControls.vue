@@ -1,0 +1,122 @@
+<script setup>
+  // The map's buttons, top right: zoom in and out, fit the whole route, full screen, and a
+  // compass that appears when the map is turned (right-drag, two fingers) to turn it back
+  // north. Each label is the accessible name and shows as a tooltip on hover and keyboard
+  // focus, like the navigation rail's.
+  import { computed, onBeforeUnmount, ref, watch } from 'vue';
+  import { Compass, Maximize, Minimize, Minus, Plus, Route } from '@lucide/vue';
+
+  const props = defineProps({
+    // The MapLibre map (null until it exists).
+    map: { type: Object, default: null },
+    fullscreen: { type: Boolean, default: false },
+  });
+  const emit = defineEmits(['fit', 'toggle-fullscreen']);
+
+  const zoom = ref(0);
+  const minZoom = ref(0);
+  const maxZoom = ref(22);
+  const bearing = ref(0);
+  const pitch = ref(0);
+
+  function sync() {
+    const map = props.map;
+    if (!map) return;
+    zoom.value = map.getZoom();
+    minZoom.value = map.getMinZoom();
+    maxZoom.value = map.getMaxZoom();
+    bearing.value = map.getBearing();
+    pitch.value = map.getPitch();
+  }
+
+  watch(
+    () => props.map,
+    (map, previous) => {
+      previous?.off('move', sync);
+      map?.on('move', sync);
+      sync();
+    },
+    { immediate: true }
+  );
+  onBeforeUnmount(() => props.map?.off('move', sync));
+
+  const turned = computed(() => Math.abs(bearing.value) > 0.5 || Math.abs(pitch.value) > 0.5);
+
+  const groups = computed(() => [
+    [
+      {
+        id: 'zoom-in',
+        icon: Plus,
+        label: 'Zoom in',
+        disabled: zoom.value >= maxZoom.value - 0.01,
+        run: () => props.map?.zoomIn(),
+      },
+      {
+        id: 'zoom-out',
+        icon: Minus,
+        label: 'Zoom out',
+        disabled: zoom.value <= minZoom.value + 0.01,
+        run: () => props.map?.zoomOut(),
+      },
+    ],
+    [
+      { id: 'fit', icon: Route, label: 'Show the whole route', run: () => emit('fit') },
+      {
+        id: 'fullscreen',
+        icon: props.fullscreen ? Minimize : Maximize,
+        label: props.fullscreen ? 'Exit full screen' : 'Full screen',
+        run: () => emit('toggle-fullscreen'),
+      },
+    ],
+    ...(turned.value
+      ? [
+          [
+            {
+              id: 'north',
+              icon: Compass,
+              label: 'Turn north up',
+              // The needle points where north is.
+              rotate: -bearing.value - 45,
+              run: () => props.map?.resetNorthPitch(),
+            },
+          ],
+        ]
+      : []),
+  ]);
+</script>
+
+<template>
+  <div role="group" aria-label="Map controls" class="flex flex-col items-end gap-2">
+    <div
+      v-for="(group, index) in groups"
+      :key="index"
+      class="flex flex-col divide-y divide-line rounded border border-line bg-surface shadow-sm"
+    >
+      <div v-for="button in group" :key="button.id" class="group relative">
+        <button
+          type="button"
+          :data-control="button.id"
+          :aria-label="button.label"
+          :disabled="button.disabled"
+          class="peer flex h-9 w-9 items-center justify-center text-muted transition-colors hover:bg-raised hover:text-fg focus-visible:outline-offset-0 disabled:cursor-default disabled:text-faint disabled:hover:bg-transparent"
+          @click="button.run"
+        >
+          <component
+            :is="button.icon"
+            class="h-[18px] w-[18px]"
+            :style="
+              button.rotate === undefined ? null : { transform: `rotate(${button.rotate}deg)` }
+            "
+            aria-hidden="true"
+          />
+        </button>
+        <span
+          class="pointer-events-none absolute right-full top-1/2 z-50 mr-2 -translate-y-1/2 whitespace-nowrap rounded border border-line bg-raised px-2 py-1 text-xs font-medium text-fg opacity-0 shadow-lg transition-opacity group-hover:opacity-100 peer-focus-visible:opacity-100"
+          aria-hidden="true"
+        >
+          {{ button.label }}
+        </span>
+      </div>
+    </div>
+  </div>
+</template>

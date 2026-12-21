@@ -1,5 +1,5 @@
 <script setup>
-  import { ref, watch, onUnmounted } from 'vue';
+  import { nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue';
   import { CircleAlert, LoaderCircle, Map as MapIcon } from '@lucide/vue';
   import { useMapStore } from '@/stores/mapStore';
   import { useTheme } from '@/composables/useTheme';
@@ -12,6 +12,7 @@
   } from '@/components/map/mapStyle';
   import { speedRoute } from '@/components/map/routeSpeed';
   import SpeedLegend from '@/components/map/SpeedLegend.vue';
+  import MapControls from '@/components/map/MapControls.vue';
   import maplibregl from 'maplibre-gl';
   import 'maplibre-gl/dist/maplibre-gl.css';
 
@@ -29,11 +30,16 @@
   const mapStore = useMapStore();
   const { isDark } = useTheme();
 
+  const root = ref(null);
   const mapContainer = ref(null);
-  const mapInstance = ref(null);
+  // Shallow: Vue must not wrap the MapLibre map in a reactive proxy.
+  const mapInstance = shallowRef(null);
   let mapLoaded = false;
   // What the route on the map shows: the legend reads it. Null until a route is drawn.
   const drawn = ref(null);
+  // The route's points, for "Show the whole route", and its start and end markers.
+  let routePoints = [];
+  let markers = [];
 
   // After the DOM update, so the container is there for the first route.
   watch(
@@ -62,7 +68,47 @@
     { flush: 'post' }
   );
 
+  // Full screen: the browser's own where it can do it for an element; otherwise (iPhone
+  // Safari) the map covers the window, and Escape or the button brings it back.
+  const fullscreen = ref(false);
+  const coversWindow = ref(false);
+
+  function onFullscreenChange() {
+    fullscreen.value = !!root.value && document.fullscreenElement === root.value;
+    resizeSoon();
+  }
+  function onKeydown(event) {
+    if (event.key === 'Escape' && coversWindow.value) setCoversWindow(false);
+  }
+  function setCoversWindow(on) {
+    coversWindow.value = on;
+    fullscreen.value = on;
+    document.body.style.overflow = on ? 'hidden' : '';
+    if (on) window.addEventListener('keydown', onKeydown);
+    else window.removeEventListener('keydown', onKeydown);
+    resizeSoon();
+  }
+  async function toggleFullscreen() {
+    if (coversWindow.value) return setCoversWindow(false);
+    if (document.fullscreenElement) return document.exitFullscreen();
+    if (document.fullscreenEnabled && root.value?.requestFullscreen) {
+      try {
+        await root.value.requestFullscreen();
+        return;
+      } catch {
+        // Refused (no user gesture, iframe policy): cover the window instead.
+      }
+    }
+    setCoversWindow(true);
+  }
+  function resizeSoon() {
+    nextTick(() => mapInstance.value?.resize());
+  }
+
+  onMounted(() => document.addEventListener('fullscreenchange', onFullscreenChange));
   onUnmounted(() => {
+    document.removeEventListener('fullscreenchange', onFullscreenChange);
+    if (coversWindow.value) setCoversWindow(false);
     if (mapInstance.value) {
       mapInstance.value.remove();
       mapInstance.value = null;
@@ -85,8 +131,8 @@
       attributionControl: {},
     });
 
-    mapInstance.value.addControl(new maplibregl.NavigationControl());
-    // Bottom right, over the attribution: the speed legend takes the bottom left.
+    // Zoom, fit and full screen are MapControls; the speed legend takes the bottom left, so
+    // the scale goes bottom right, over the attribution.
     mapInstance.value.addControl(new maplibregl.ScaleControl(), 'bottom-right');
 
     mapInstance.value.on('load', () => {
@@ -121,51 +167,61 @@
       hasGap: shown.hasGap,
     };
 
-    addRouteMarkers(shown.points);
-    fitMapToData(shown.points);
+    routePoints = shown.points;
+    addRouteMarkers(shown);
+    fitRoute(false);
   }
 
-  function addRouteMarkers(coordinates) {
-    if (!coordinates || coordinates.length === 0) return;
+  const clock = new Intl.DateTimeFormat('en-GB', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  });
 
-    removeExistingMarkers();
+  // Start: a round "play" mark; end: a square "stop" mark, in the text colour of the theme
+  // with an outline in the map's (styles below). The end goes first, so where the route
+  // ends where it began, the start is on top.
+  function addRouteMarkers(shown) {
+    markers.forEach((marker) => marker.remove());
+    markers = [];
+    const { points } = shown;
+    if (!points.length) return;
 
-    new maplibregl.Marker({ color: '#00ff00' })
-      .setLngLat(coordinates[0])
-      .setPopup(new maplibregl.Popup().setHTML('<h3>Start</h3>'))
-      .addTo(mapInstance.value);
-
-    new maplibregl.Marker({ color: '#ff0000' })
-      .setLngLat(coordinates[coordinates.length - 1])
-      .setPopup(new maplibregl.Popup().setHTML('<h3>End</h3>'))
-      .addTo(mapInstance.value);
+    const mark = (kind, label, at, point) => {
+      const element = document.createElement('div');
+      element.className = `gq-marker gq-marker-${kind}`;
+      element.dataset.marker = kind;
+      element.setAttribute('role', 'img');
+      const text = at ? `${label}, ${clock.format(at)}` : label;
+      element.setAttribute('aria-label', text);
+      element.title = text;
+      markers.push(new maplibregl.Marker({ element }).setLngLat(point).addTo(mapInstance.value));
+    };
+    if (points.length > 1) mark('end', 'End', shown.endAt, points[points.length - 1]);
+    mark('start', 'Start', shown.startAt, points[0]);
   }
 
-  function removeExistingMarkers() {
-    if (mapContainer.value) {
-      const markers = mapContainer.value.querySelectorAll('.maplibregl-marker');
-      markers.forEach((marker) => {
-        marker.remove();
-      });
-    }
-  }
-
-  function fitMapToData(points) {
-    if (!mapInstance.value || !points.length) return;
-
+  // The whole route in view, clear of the buttons and the legend.
+  function fitRoute(animate = true) {
+    const map = mapInstance.value;
+    if (!map || !routePoints.length) return;
     const bounds = new maplibregl.LngLatBounds();
-    points.forEach((point) => bounds.extend(point));
-
-    mapInstance.value.fitBounds(bounds, {
-      padding: 50,
+    routePoints.forEach((point) => bounds.extend(point));
+    map.fitBounds(bounds, {
+      padding: { top: 56, right: 64, bottom: 56, left: 48 },
       maxZoom: 15,
+      animate,
     });
   }
 </script>
 
 <template>
-  <!-- Sized by the page (the parent gives the height). -->
-  <div class="relative h-full w-full">
+  <!-- Sized by the page (the parent gives the height); in full screen the whole window. -->
+  <div
+    ref="root"
+    class="h-full w-full bg-surface"
+    :class="coversWindow ? 'fixed inset-0 z-[70]' : 'relative'"
+  >
     <div
       v-if="mapStore.loading"
       class="absolute inset-0 flex items-center justify-center bg-surface/80 z-10"
@@ -208,6 +264,15 @@
       }"
     ></div>
 
+    <MapControls
+      v-show="drawn && !mapStore.loading && !mapStore.error"
+      :map="mapInstance"
+      :fullscreen="fullscreen"
+      class="absolute right-2 top-2 z-[3]"
+      @fit="fitRoute()"
+      @toggle-fullscreen="toggleFullscreen"
+    />
+
     <SpeedLegend
       v-if="drawn?.source && !mapStore.loading && !mapStore.error"
       :source="drawn.source"
@@ -219,22 +284,11 @@
 </template>
 
 <style>
-  /* MapLibre's controls in the theme's colours (5.3 replaces them). */
+  /* What MapLibre draws itself (scale, attribution) in the theme's colours, and the route's
+     start and end markers. */
   .gq-map {
     background: rgb(var(--color-map-land));
     font-family: var(--font-sans);
-  }
-  .gq-map .maplibregl-ctrl-group {
-    background: rgb(var(--color-surface));
-    border: 1px solid rgb(var(--color-line));
-    border-radius: var(--radius);
-    box-shadow: none;
-  }
-  .gq-map .maplibregl-ctrl-group button + button {
-    border-top-color: rgb(var(--color-line));
-  }
-  .gq-map .maplibregl-ctrl-group button:not(:disabled):hover {
-    background: rgb(var(--color-raised));
   }
   .gq-map .maplibregl-ctrl.maplibregl-ctrl-attrib,
   .gq-map .maplibregl-ctrl-attrib.maplibregl-compact {
@@ -255,13 +309,40 @@
     border-color: rgb(var(--color-muted));
     color: rgb(var(--color-fg-secondary));
   }
-  /* The control icons are dark SVGs: light them up on the dark theme. */
-  .dark .gq-map .maplibregl-ctrl-icon,
-  .dark .gq-map .maplibregl-ctrl-attrib-button {
-    filter: invert(0.85);
-  }
-  /* Inverted too: white here ends up close to the dark surface. */
+  /* The "i" is a dark SVG: invert it on the dark theme (white ends up near the surface). */
   .dark .gq-map .maplibregl-ctrl-attrib-button {
     background-color: rgb(255 255 255 / 0.85);
+    filter: invert(0.85);
+  }
+
+  .gq-marker {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    background: rgb(var(--color-fg));
+    border: 2px solid rgb(var(--color-map-land));
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
+  }
+  .gq-marker-start {
+    border-radius: 9999px;
+  }
+  .gq-marker-start::after {
+    content: '';
+    margin-left: 2px;
+    border-left: 7px solid rgb(var(--color-map-land));
+    border-top: 4.5px solid transparent;
+    border-bottom: 4.5px solid transparent;
+  }
+  .gq-marker-end {
+    border-radius: var(--radius);
+  }
+  .gq-marker-end::after {
+    content: '';
+    width: 8px;
+    height: 8px;
+    border-radius: 1px;
+    background: rgb(var(--color-map-land));
   }
 </style>
