@@ -144,6 +144,11 @@ export function chartOptions({ chart, palette, isDark }) {
     },
     xaxis: {
       type: 'datetime',
+      // Said outright: new options (a theme change) would otherwise keep a zoom as the
+      // chart's starting span, and ApexCharts' reset button would go back to it. The
+      // panel puts the picked stretch back after the redraw.
+      min: undefined,
+      max: undefined,
       labels: {
         datetimeUTC: false,
         datetimeFormatter: {

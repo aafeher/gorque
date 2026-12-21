@@ -4,7 +4,9 @@
   import { useChartStore } from '@/stores/chartStore';
   import { useTheme } from '@/composables/useTheme';
   import { useCursorStore } from '@/stores/cursorStore';
+  import { useRangeStore } from '@/stores/rangeStore';
   import ChartPanel from './charts/ChartPanel.vue';
+  import RangeBar from './charts/RangeBar.vue';
   import { readChartPalette } from './charts/chartTheme';
 
   const props = defineProps({
@@ -24,6 +26,7 @@
   const chartStore = useChartStore();
   const theme = useTheme();
   const cursor = useCursorStore();
+  const rangeStore = useRangeStore();
 
   // The theme's colours and fonts. Read again after a theme change (also a system one) has
   // switched the class on <html>, so the new values are in effect.
@@ -44,8 +47,9 @@
   watch(
     () => [props.selectedDeviceId, props.selectedSessionId],
     ([deviceId, sessionId]) => {
-      // A moment of the route left behind means nothing on the next one.
+      // A moment or a stretch of the route left behind means nothing on the next one.
       cursor.hide();
+      rangeStore.clear();
       if (deviceId && sessionId) chartStore.fetchChartData(deviceId, sessionId);
     },
     { immediate: true }
@@ -85,6 +89,7 @@
       </div>
     </div>
 
+    <RangeBar v-if="ready" :data="chartStore.chartData" class="mb-4" />
     <div v-if="ready" class="divide-y divide-line">
       <ChartPanel
         v-for="chart in chartStore.allChartSeries"

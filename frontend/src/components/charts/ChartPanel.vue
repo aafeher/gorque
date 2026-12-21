@@ -11,6 +11,7 @@
   } from 'vue';
   import VueApexCharts from 'vue3-apexcharts';
   import { useCursorStore } from '@/stores/cursorStore';
+  import { useRangeStore } from '@/stores/rangeStore';
   import {
     chartOptions,
     formatClock,
@@ -37,15 +38,11 @@
   const hidden = reactive(new Set());
   const isShown = (s) => !hidden.has(s.key);
   const plot = ref(null);
-  async function toggle(s) {
-    // ApexCharts goes back to the whole route when its series change; keep a zoom.
-    const w = plot.value?.chart?.w;
-    const zoom = w?.globals.zoomed ? [w.globals.minX, w.globals.maxX] : null;
+  // ApexCharts goes back to the whole route when its series change; the picked stretch
+  // comes back after the redraw (syncZoom).
+  function toggle(s) {
     if (hidden.has(s.key)) hidden.delete(s.key);
     else hidden.add(s.key);
-    if (!zoom) return;
-    await nextTick();
-    plot.value?.chart?.zoomX(...zoom);
   }
 
   // The options follow the theme and the data only: new options would undo a zoom, so
@@ -86,6 +83,57 @@
     };
   }
   const readScaleSoon = () => nextTick(readScale);
+
+  // The picked stretch (6.3) is every chart's zoom: zooming or dragging one chart picks it,
+  // the others and the map follow. Zoomed out to the whole route (or past it): none.
+  const rangeStore = useRangeStore();
+  function pick(min, max, how) {
+    const first = props.times[0];
+    const last = props.times[props.times.length - 1];
+    if (!Number.isFinite(min) || !Number.isFinite(max) || (min <= first && max >= last)) {
+      rangeStore.clear();
+      return;
+    }
+    rangeStore.select(Math.max(min, first), Math.min(max, last), how, props.chart.id);
+  }
+  function syncZoom() {
+    const chart = plot.value?.chart;
+    const g = chart?.w?.globals;
+    if (!g) return;
+    const range = rangeStore.range;
+    // The chart being dragged along is there already, a frame ahead.
+    if (range?.how === 'pan' && range.by === props.chart.id) return;
+    if (range) {
+      if (Math.abs(g.minX - range.from) > 1 || Math.abs(g.maxX - range.to) > 1) {
+        chart.zoomX(range.from, range.to);
+      }
+    } else if (g.zoomed) {
+      chart.resetSeries();
+    }
+  }
+  watch(() => rangeStore.range, syncZoom);
+  function onUpdated() {
+    readScaleSoon();
+    syncZoom();
+  }
+  function onZoomed(context, { xaxis } = {}) {
+    readScaleSoon();
+    pick(xaxis?.min, xaxis?.max, 'zoom');
+  }
+  // Dragging the stretch along: once a frame.
+  let panFrame = 0;
+  let panTo = null;
+  function onScrolled(context, { xaxis } = {}) {
+    readScaleSoon();
+    panTo = xaxis;
+    if (!panFrame) {
+      panFrame = requestAnimationFrame(() => {
+        panFrame = 0;
+        pick(panTo?.min, panTo?.max, 'pan');
+      });
+    }
+  }
+  const onResetZoom = () => rangeStore.clear();
   let resizeObserver = null;
   onMounted(() => {
     resizeObserver = new ResizeObserver(() => requestAnimationFrame(readScale));
@@ -94,6 +142,7 @@
   onBeforeUnmount(() => {
     resizeObserver?.disconnect();
     cancelAnimationFrame(frame);
+    cancelAnimationFrame(panFrame);
     cursor.hide(pointerSource.value);
     cursor.hide(keysSource.value);
   });
@@ -125,6 +174,14 @@
         };
       });
     return { t, x: xOf(t, s), rows };
+  });
+
+  // Keyboard: where the stretch being marked starts, and the part from there to the cursor.
+  const anchorX = computed(() => {
+    const t = rangeStore.anchor;
+    const s = scale.value;
+    if (t === null || !s) return null;
+    return xOf(Math.min(Math.max(t, s.minX), s.maxX), s);
   });
 
   // The readings sit beside the line, on the side with room, never past the chart's edges.
@@ -207,16 +264,41 @@
       Home: 0,
       End: last,
     };
-    if (event.key === 'Escape' && cursor.time !== null) {
+    // Enter marks where a stretch starts, Enter again where it ends; that picks it.
+    if (event.key === 'Enter' && cursor.time !== null) {
       event.preventDefault();
-      cursor.hide();
+      const start = rangeStore.anchor;
+      if (start === null) {
+        rangeStore.setAnchor(cursor.time);
+      } else {
+        rangeStore.setAnchor(null);
+        if (start !== cursor.time) {
+          pick(Math.min(start, cursor.time), Math.max(start, cursor.time), 'keys');
+        }
+      }
+      return;
+    }
+    // Escape: first the stretch start, then the cursor, then the picked stretch.
+    if (event.key === 'Escape') {
+      if (rangeStore.anchor !== null) rangeStore.setAnchor(null);
+      else if (cursor.time !== null) cursor.hide();
+      else if (rangeStore.range) rangeStore.clear();
+      else return;
+      event.preventDefault();
       return;
     }
     if (!(event.key in moves)) return;
     event.preventDefault();
     cursor.show(times[Math.min(last, Math.max(0, moves[event.key]))], keysSource.value);
   }
-  const onBlur = () => cursor.hide(keysSource.value);
+  // Away from the chart: no cursor, and no stretch left half marked.
+  const onBlur = () => {
+    cursor.hide(keysSource.value);
+    rangeStore.setAnchor(null);
+  };
+  const keysHelp =
+    'Arrow keys, Page Up, Page Down, Home and End move through the readings. ' +
+    'Enter twice picks a stretch, from the first reading to the second. Escape clears.';
 
   // On a narrow chart the readings leave out the names: the legend right above has them,
   // with the same colour keys.
@@ -231,7 +313,10 @@
           row.value !== null && row.unit ? ' ' + row.unit : ''
         }`
     );
-    return `${formatClock(at.value.t)}: ${parts.join(', ')}`;
+    const start = rangeStore.anchor;
+    const marking =
+      start === null ? '' : `. Stretch from ${formatClock(start)}, Enter to end it here`;
+    return `${formatClock(at.value.t)}: ${parts.join(', ')}${marking}`;
   });
 </script>
 
@@ -286,6 +371,7 @@
       role="slider"
       tabindex="0"
       :aria-label="label"
+      :aria-description="keysHelp"
       :aria-valuemin="times[0]"
       :aria-valuemax="times[times.length - 1]"
       :aria-valuenow="at ? at.t : times[0]"
@@ -305,10 +391,28 @@
         :options="options"
         :series="series"
         @mounted="readScaleSoon"
-        @updated="readScaleSoon"
-        @zoomed="readScaleSoon"
-        @scrolled="readScaleSoon"
+        @updated="onUpdated"
+        @zoomed="onZoomed"
+        @scrolled="onScrolled"
+        @before-reset-zoom="onResetZoom"
       />
+      <div
+        v-if="anchorX !== null"
+        class="pointer-events-none absolute"
+        data-anchor
+        aria-hidden="true"
+        :style="{ top: `${scale.top}px`, height: `${scale.height}px`, left: '0px', width: '100%' }"
+      >
+        <div
+          v-if="at"
+          class="absolute inset-y-0 bg-accent/10"
+          :style="{ left: `${Math.min(anchorX, at.x)}px`, width: `${Math.abs(at.x - anchorX)}px` }"
+        />
+        <div
+          class="absolute inset-y-0 border-l border-dashed border-accent"
+          :style="{ left: `${anchorX}px` }"
+        />
+      </div>
       <div v-if="at" class="pointer-events-none absolute inset-0" data-cursor aria-hidden="true">
         <div
           class="absolute w-px bg-subtle"

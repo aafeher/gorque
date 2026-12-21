@@ -311,28 +311,33 @@ export function baseLayers(p) {
 // The route on top of the base map, from routeSpeed.js: each piece in the colour of its
 // speed band over an outline in the map's colours; gaps (no signal, GPS jumps) dashed.
 export const ROUTE_SOURCE = 'route';
+// The stretch picked on a chart (6.3): the same lines on top, while the rest of the route is
+// dimmed (DIMMED).
+export const RANGE_SOURCE = 'route-range';
+export const RANGE = { source: RANGE_SOURCE, prefix: 'range' };
+export const DIMMED = { 'route-casing': 0.25, 'route-gap': 0.35, 'route-line': 0.3 };
 const isGap = ['==', ['get', 'gap'], true];
-export function routeLayers(p) {
+export function routeLayers(p, { source = ROUTE_SOURCE, prefix = 'route' } = {}) {
   return [
     {
-      id: 'route-casing',
+      id: `${prefix}-casing`,
       type: 'line',
-      source: ROUTE_SOURCE,
+      source,
       filter: ['!', isGap],
       layout: { 'line-join': 'round', 'line-cap': 'round' },
       paint: { 'line-color': p.routeCasing, 'line-width': 8, 'line-opacity': 0.9 },
     },
     {
-      id: 'route-gap',
+      id: `${prefix}-gap`,
       type: 'line',
-      source: ROUTE_SOURCE,
+      source,
       filter: isGap,
       paint: { 'line-color': p.routeNone, 'line-width': 2.5, 'line-dasharray': [1.5, 1.5] },
     },
     {
-      id: 'route-line',
+      id: `${prefix}-line`,
       type: 'line',
-      source: ROUTE_SOURCE,
+      source,
       filter: ['!', isGap],
       layout: { 'line-join': 'round', 'line-cap': 'round' },
       paint: {
@@ -373,7 +378,7 @@ export function buildMapStyle(p) {
 // Repaint a map already on screen with another palette (theme change): only paint
 // properties differ between themes, so nothing is reloaded and the route stays.
 export function applyPalette(map, p) {
-  for (const layer of [...baseLayers(p), ...routeLayers(p)]) {
+  for (const layer of [...baseLayers(p), ...routeLayers(p), ...routeLayers(p, RANGE)]) {
     if (!map.getLayer(layer.id)) continue;
     for (const [property, value] of Object.entries(layer.paint || {})) {
       map.setPaintProperty(layer.id, property, value);

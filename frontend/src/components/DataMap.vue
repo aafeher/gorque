@@ -4,6 +4,9 @@
   import { useMapStore } from '@/stores/mapStore';
   import { useTheme } from '@/composables/useTheme';
   import {
+    DIMMED,
+    RANGE,
+    RANGE_SOURCE,
     ROUTE_SOURCE,
     applyPalette,
     buildMapStyle,
@@ -12,6 +15,8 @@
   } from '@/components/map/mapStyle';
   import { speedRoute, trackAt } from '@/components/map/routeSpeed';
   import { useCursorStore } from '@/stores/cursorStore';
+  import { useRangeStore } from '@/stores/rangeStore';
+  import { rowsBetween } from '@/components/routes/routeRange';
   import SpeedLegend from '@/components/map/SpeedLegend.vue';
   import MapControls from '@/components/map/MapControls.vue';
   import maplibregl from 'maplibre-gl';
@@ -31,6 +36,7 @@
   const mapStore = useMapStore();
   const { isDark } = useTheme();
   const cursor = useCursorStore();
+  const rangeStore = useRangeStore();
 
   const root = ref(null);
   const mapContainer = ref(null);
@@ -67,7 +73,9 @@
   watch(
     isDark,
     () => {
-      if (mapInstance.value && mapLoaded) applyPalette(mapInstance.value, readMapPalette());
+      if (!mapInstance.value || !mapLoaded) return;
+      applyPalette(mapInstance.value, readMapPalette());
+      showRange(false); // the palette brings the full opacity back
     },
     { flush: 'post' }
   );
@@ -111,6 +119,7 @@
 
   onMounted(() => document.addEventListener('fullscreenchange', onFullscreenChange));
   onUnmounted(() => {
+    clearTimeout(panFit);
     document.removeEventListener('fullscreenchange', onFullscreenChange);
     cancelAnimationFrame(hoverFrame);
     cursor.hide('map');
@@ -170,6 +179,8 @@
     } else {
       map.addSource(ROUTE_SOURCE, { type: 'geojson', data: shown.route });
       for (const layer of routeLayers(readMapPalette())) map.addLayer(layer);
+      map.addSource(RANGE_SOURCE, { type: 'geojson', data: NO_FEATURES });
+      for (const layer of routeLayers(readMapPalette(), RANGE)) map.addLayer(layer);
     }
     drawn.value = {
       // A single fix is a point without a line: nothing for the legend to explain.
@@ -182,8 +193,46 @@
     track = shown.track;
     addRouteMarkers(shown);
     updateCursor();
+    showRange(false);
     fitRoute(false);
   }
+
+  // The stretch picked on a chart (6.3): drawn on top in full, the rest of the route dimmed,
+  // and the map moved to it (not while it is dragged along on a chart). Without one, the
+  // whole route again.
+  const NO_FEATURES = { type: 'FeatureCollection', features: [] };
+  const FULL_OPACITY = Object.fromEntries(
+    routeLayers({}).map((layer) => [layer.id, layer.paint['line-opacity'] ?? 1])
+  );
+  function showRange(move) {
+    const map = mapInstance.value;
+    if (!map || !mapLoaded || !map.getSource(RANGE_SOURCE)) return;
+    const range = rangeStore.range;
+    const picked = range
+      ? speedRoute(rowsBetween(mapStore.dataMap.data, range.from, range.to))
+      : null;
+    const on = !!picked?.route.features.length;
+    map.getSource(RANGE_SOURCE).setData(on ? picked.route : NO_FEATURES);
+    for (const [id, dimmed] of Object.entries(DIMMED)) {
+      map.setPaintProperty(id, 'line-opacity', range ? dimmed : FULL_OPACITY[id]);
+    }
+    if (!move) return;
+    if (picked?.points.length) fitPoints(picked.points, true);
+    else if (!range) fitRoute(true);
+  }
+  // While a stretch is dragged along on a chart the map stays put, and follows once the
+  // dragging stops.
+  const PAN_SETTLE_MS = 500;
+  let panFit = 0;
+  watch(
+    () => rangeStore.range,
+    (range) => {
+      clearTimeout(panFit);
+      const panning = range?.how === 'pan';
+      showRange(!panning);
+      if (panning) panFit = setTimeout(() => showRange(true), PAN_SETTLE_MS);
+    }
+  );
 
   // The shared cursor (6.2): where the car was at the moment picked on a chart or here, with
   // the time and the speed the route is coloured by.
@@ -318,10 +367,13 @@
 
   // The whole route in view, clear of the buttons and the legend.
   function fitRoute(animate = true) {
+    fitPoints(routePoints, animate);
+  }
+  function fitPoints(points, animate) {
     const map = mapInstance.value;
-    if (!map || !routePoints.length) return;
+    if (!map || !points.length) return;
     const bounds = new maplibregl.LngLatBounds();
-    routePoints.forEach((point) => bounds.extend(point));
+    points.forEach((point) => bounds.extend(point));
     map.fitBounds(bounds, {
       padding: { top: 56, right: 64, bottom: 56, left: 48 },
       maxZoom: 15,
