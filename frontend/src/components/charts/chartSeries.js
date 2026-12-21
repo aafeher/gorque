@@ -28,3 +28,23 @@ export function seriesPoints(rows, key) {
   }
   return out;
 }
+
+// The time in times (epoch ms, oldest first) nearest to t, among those from min to max
+// (the part of the route a zoomed chart shows). Null when none is in that span.
+export function nearestTime(times, t, min = -Infinity, max = Infinity) {
+  if (!times?.length || !Number.isFinite(t)) return null;
+  let lo = 0;
+  let hi = times.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (times[mid] < t) lo = mid + 1;
+    else hi = mid;
+  }
+  let best = null;
+  for (const i of [lo - 1, lo]) {
+    const at = times[i];
+    if (at === undefined || at < min || at > max) continue;
+    if (best === null || Math.abs(at - t) < Math.abs(best - t)) best = at;
+  }
+  return best;
+}

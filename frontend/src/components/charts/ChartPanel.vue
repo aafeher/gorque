@@ -1,13 +1,33 @@
 <script setup>
-  import { computed, nextTick, reactive, ref } from 'vue';
+  import {
+    computed,
+    nextTick,
+    onBeforeUnmount,
+    onMounted,
+    reactive,
+    ref,
+    shallowRef,
+    watch,
+  } from 'vue';
   import VueApexCharts from 'vue3-apexcharts';
-  import { chartOptions, seriesColor, sharedUnit } from './chartTheme';
+  import { useCursorStore } from '@/stores/cursorStore';
+  import {
+    chartOptions,
+    formatClock,
+    formatValue,
+    readingsByTime,
+    seriesColor,
+    sharedUnit,
+  } from './chartTheme';
+  import { nearestTime } from './chartSeries';
 
   const props = defineProps({
     // { id, title, series: [{ key, name, unit, data }] } from the chart store
     chart: { type: Object, required: true },
     // readChartPalette() of the current theme, plus { dark }
     palette: { type: Object, required: true },
+    // The time of every reading of the route (epoch ms, oldest first): where the cursor stops.
+    times: { type: Array, default: () => [] },
   });
 
   const titleId = computed(() => `chart-${props.chart.id}-title`);
@@ -31,26 +51,188 @@
   // The options follow the theme and the data only: new options would undo a zoom, so
   // switching a metric off changes the series alone.
   const options = computed(() =>
-    chartOptions({
-      chart: props.chart,
-      palette: props.palette,
-      isDark: props.palette.dark,
-      isShown: (i) => isShown(props.chart.series[i]),
-    })
+    chartOptions({ chart: props.chart, palette: props.palette, isDark: props.palette.dark })
   );
   // A metric switched off keeps its place (and so its colour) with no points.
   const series = computed(() =>
     props.chart.series.map((s) => ({ name: s.name, data: isShown(s) ? s.data : [] }))
   );
+  const readings = computed(() => readingsByTime(props.chart.series));
 
-  const label = computed(
-    () =>
-      `${props.chart.title} over time: ` +
-      props.chart.series
-        .filter((s) => s.data.length && isShown(s))
-        .map((s) => s.name)
-        .join(', ')
+  // The shared cursor (6.2): one moment of the route, shown on every chart and on the map.
+  const cursor = useCursorStore();
+  const pointerSource = computed(() => `chart-${props.chart.id}`);
+  const keysSource = computed(() => `keys-${props.chart.id}`);
+
+  // Where ApexCharts drew the plot, read again after each draw (data, zoom, pan, resize).
+  const area = ref(null);
+  const scale = shallowRef(null);
+  function readScale() {
+    const g = plot.value?.chart?.w?.globals;
+    if (!g || !g.gridWidth || !area.value) {
+      scale.value = null;
+      return;
+    }
+    scale.value = {
+      minX: g.minX,
+      maxX: g.maxX,
+      minY: g.minYArr?.[0] ?? g.minY,
+      maxY: g.maxYArr?.[0] ?? g.maxY,
+      left: g.translateX,
+      top: g.translateY,
+      width: g.gridWidth,
+      height: g.gridHeight,
+      boxWidth: area.value.clientWidth,
+    };
+  }
+  const readScaleSoon = () => nextTick(readScale);
+  let resizeObserver = null;
+  onMounted(() => {
+    resizeObserver = new ResizeObserver(() => requestAnimationFrame(readScale));
+    resizeObserver.observe(area.value);
+  });
+  onBeforeUnmount(() => {
+    resizeObserver?.disconnect();
+    cancelAnimationFrame(frame);
+    cursor.hide(pointerSource.value);
+    cursor.hide(keysSource.value);
+  });
+
+  const xOf = (t, s) =>
+    s.maxX > s.minX ? s.left + ((t - s.minX) / (s.maxX - s.minX)) * s.width : s.left + s.width / 2;
+  const yOf = (v, s) =>
+    s.maxY > s.minY ? s.top + s.height - ((v - s.minY) / (s.maxY - s.minY)) * s.height : null;
+
+  // The cursor on this chart: a line at its time, a dot on each shown metric with a reading
+  // then, and the readings. Nothing when the moment is outside what the chart shows.
+  const at = computed(() => {
+    const t = cursor.time;
+    const s = scale.value;
+    if (t === null || !s || t < s.minX || t > s.maxX) return null;
+    const rows = props.chart.series
+      .map((metric, i) => ({ metric, i }))
+      .filter(({ metric }) => metric.data.length && isShown(metric))
+      .map(({ metric, i }) => {
+        const value = readings.value[i].get(t) ?? null;
+        const y = value === null ? null : yOf(value, s);
+        return {
+          key: metric.key,
+          name: metric.name,
+          unit: metric.unit,
+          color: seriesColor(props.palette, i),
+          value,
+          y: y !== null && y >= s.top - 1 && y <= s.top + s.height + 1 ? y : null,
+        };
+      });
+    return { t, x: xOf(t, s), rows };
+  });
+
+  // The readings sit beside the line, on the side with room, never past the chart's edges.
+  const readout = ref(null);
+  const readoutWidth = ref(180);
+  watch(
+    at,
+    () => {
+      const width = readout.value?.offsetWidth;
+      if (width && width !== readoutWidth.value) readoutWidth.value = width;
+    },
+    { flush: 'post' }
   );
+  const readoutLeft = computed(() => {
+    const s = scale.value;
+    if (!at.value || !s) return 0;
+    const w = readoutWidth.value;
+    const right = at.value.x + 10;
+    if (right + w <= s.boxWidth) return right;
+    const left = at.value.x - 10 - w;
+    if (left >= 0) return left;
+    return Math.max(0, s.boxWidth - w);
+  });
+
+  // Pointer: the reading nearest to it in time (from the y-axis numbers on, nothing).
+  let frame = 0;
+  let pointerX = null;
+  function timeAtPointer() {
+    const s = scale.value;
+    if (!s || pointerX === null) return null;
+    const box = area.value.getBoundingClientRect();
+    const f = (pointerX - box.left - s.left) / s.width;
+    if (f < 0 || f > 1) return null;
+    return nearestTime(props.times, s.minX + f * (s.maxX - s.minX), s.minX, s.maxX);
+  }
+  function followPointer() {
+    frame = 0;
+    const t = timeAtPointer();
+    if (t === null) cursor.hide(pointerSource.value);
+    else cursor.show(t, pointerSource.value);
+  }
+  function onPointerMove(event) {
+    if (event.pointerType === 'touch') return;
+    pointerX = event.clientX;
+    if (!frame) frame = requestAnimationFrame(followPointer);
+  }
+  // A tap puts the cursor there; it stays until the next tap.
+  function onPointerDown(event) {
+    if (event.pointerType !== 'touch') return;
+    pointerX = event.clientX;
+    followPointer();
+  }
+  function onPointerLeave(event) {
+    if (event.pointerType === 'touch') return;
+    pointerX = null;
+    cancelAnimationFrame(frame);
+    frame = 0;
+    cursor.hide(pointerSource.value);
+  }
+
+  // Keyboard: the plot is a slider over the route's readings.
+  const shownTimes = () => {
+    const s = scale.value;
+    return s ? props.times.filter((t) => t >= s.minX && t <= s.maxX) : props.times;
+  };
+  function onKeydown(event) {
+    const times = shownTimes();
+    if (!times.length) return;
+    const last = times.length - 1;
+    const now = cursor.time === null ? null : nearestTime(times, cursor.time);
+    const i = now === null ? -1 : times.indexOf(now);
+    const page = Math.max(1, Math.round(times.length / 10));
+    const moves = {
+      ArrowRight: i < 0 ? 0 : i + 1,
+      ArrowUp: i < 0 ? 0 : i + 1,
+      ArrowLeft: i < 0 ? last : i - 1,
+      ArrowDown: i < 0 ? last : i - 1,
+      PageUp: i + page,
+      PageDown: i - page,
+      Home: 0,
+      End: last,
+    };
+    if (event.key === 'Escape' && cursor.time !== null) {
+      event.preventDefault();
+      cursor.hide();
+      return;
+    }
+    if (!(event.key in moves)) return;
+    event.preventDefault();
+    cursor.show(times[Math.min(last, Math.max(0, moves[event.key]))], keysSource.value);
+  }
+  const onBlur = () => cursor.hide(keysSource.value);
+
+  // On a narrow chart the readings leave out the names: the legend right above has them,
+  // with the same colour keys.
+  const COMPACT_PX = 480;
+
+  const label = computed(() => `${props.chart.title}, readings over time`);
+  const valueText = computed(() => {
+    if (!at.value) return 'No moment picked. Use the arrow keys to move along the route.';
+    const parts = at.value.rows.map(
+      (row) =>
+        `${row.name} ${row.value === null ? 'no reading' : formatValue(row.value)}${
+          row.value !== null && row.unit ? ' ' + row.unit : ''
+        }`
+    );
+    return `${formatClock(at.value.t)}: ${parts.join(', ')}`;
+  });
 </script>
 
 <template>
@@ -98,7 +280,23 @@
         </li>
       </ul>
     </header>
-    <div class="mt-2 h-[240px] sm:h-[280px]" role="img" :aria-label="label">
+    <div
+      ref="area"
+      class="relative mt-2 h-[240px] rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 sm:h-[280px]"
+      role="slider"
+      tabindex="0"
+      :aria-label="label"
+      :aria-valuemin="times[0]"
+      :aria-valuemax="times[times.length - 1]"
+      :aria-valuenow="at ? at.t : times[0]"
+      :aria-valuetext="valueText"
+      aria-orientation="horizontal"
+      @pointermove="onPointerMove"
+      @pointerdown="onPointerDown"
+      @pointerleave="onPointerLeave"
+      @keydown="onKeydown"
+      @blur="onBlur"
+    >
       <VueApexCharts
         ref="plot"
         width="100%"
@@ -106,13 +304,61 @@
         type="line"
         :options="options"
         :series="series"
+        @mounted="readScaleSoon"
+        @updated="readScaleSoon"
+        @zoomed="readScaleSoon"
+        @scrolled="readScaleSoon"
       />
+      <div v-if="at" class="pointer-events-none absolute inset-0" data-cursor aria-hidden="true">
+        <div
+          class="absolute w-px bg-subtle"
+          :style="{ left: `${at.x}px`, top: `${scale.top}px`, height: `${scale.height}px` }"
+        />
+        <template v-for="row in at.rows" :key="row.key">
+          <span
+            v-if="row.y !== null"
+            class="absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full"
+            :style="{
+              left: `${at.x}px`,
+              top: `${row.y}px`,
+              background: row.color,
+              boxShadow: '0 0 0 2px rgb(var(--color-surface))',
+            }"
+            :data-dot="row.key"
+          />
+        </template>
+        <div
+          ref="readout"
+          class="gq-readout absolute"
+          :class="{ 'gq-readout-compact': scale.boxWidth < COMPACT_PX }"
+          :style="{
+            left: `${readoutLeft}px`,
+            top: `${scale.top}px`,
+            maxWidth: `${scale.boxWidth}px`,
+          }"
+          data-readout
+        >
+          <div class="gq-tip">
+            <div class="gq-tip-time">{{ formatClock(at.t) }}</div>
+            <div v-for="row in at.rows" :key="row.key" class="gq-tip-row">
+              <span class="gq-tip-key" :style="{ background: row.color }" />
+              <span class="gq-tip-value" :class="{ 'gq-tip-none': row.value === null }"
+                >{{ row.value === null ? '–' : formatValue(row.value)
+                }}<span v-if="row.unit && row.value !== null" class="gq-tip-unit">
+                  {{ row.unit }}</span
+                ></span
+              >
+              <span class="gq-tip-name">{{ row.name }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   </section>
 </template>
 
 <style>
-  /* ApexCharts' own toolbar, menu and tooltip, in the theme's colours. */
+  /* ApexCharts' own toolbar and menu, in the theme's colours. */
   .gq-chart .apexcharts-toolbar {
     padding: 0;
   }
@@ -151,18 +397,18 @@
     background: rgb(var(--color-raised));
   }
 
-  .gq-chart .apexcharts-tooltip.apexcharts-theme-light,
-  .gq-chart .apexcharts-tooltip.apexcharts-theme-dark {
-    background: rgb(var(--color-surface));
+  /* The readings at the cursor: value first, then the name; the values line up. */
+  .gq-readout {
+    background: rgb(var(--color-surface) / 0.96);
     color: rgb(var(--color-fg));
     border: 1px solid rgb(var(--color-line-strong));
     border-radius: var(--radius);
     box-shadow: var(--shadow-lg);
+    white-space: nowrap;
   }
-  /* Value first, then the name; the values line up in one column. */
   .gq-tip {
     display: grid;
-    grid-template-columns: 12px auto auto;
+    grid-template-columns: 12px auto minmax(0, 1fr);
     align-items: center;
     column-gap: 8px;
     row-gap: 3px;
@@ -193,7 +439,9 @@
     font-variant-numeric: tabular-nums;
     color: rgb(var(--color-fg));
   }
+  /* The gap between value and unit lives here, so template formatting cannot remove it. */
   .gq-tip-unit {
+    margin-left: 0.3em;
     font-weight: 400;
     color: rgb(var(--color-subtle));
   }
@@ -201,7 +449,16 @@
     font-weight: 400;
     color: rgb(var(--color-faint));
   }
+  .gq-readout-compact .gq-tip {
+    grid-template-columns: 12px auto;
+  }
+  .gq-readout-compact .gq-tip-name {
+    display: none;
+  }
+  /* A long name is cut short rather than leaving the chart. */
   .gq-tip-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
     color: rgb(var(--color-muted));
   }
 </style>

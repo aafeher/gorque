@@ -48,6 +48,8 @@ function isGap(a, b) {
 
 // data: the records of GET /data. Returns
 // { route: GeoJSON FeatureCollection, points: [[lng, lat], …] in time order,
+//   track: [{ t, lngLat, kmh, gap }] the same fixes with their time, speed (null without a
+//     reading) and whether the step from the fix before is a gap,
 //   startAt, endAt: Dates of the first and last fix (null without fixes),
 //   source: 'obd' | 'gps' | null, bands: [1–5 present], hasUnknown, hasGap }.
 export function speedRoute(data) {
@@ -86,6 +88,12 @@ export function speedRoute(data) {
   return {
     route: { type: 'FeatureCollection', features },
     points: fixes.map(lngLat),
+    track: fixes.map((r, i) => ({
+      t: r.t,
+      lngLat: lngLat(r),
+      kmh: speedAt(r),
+      gap: i > 0 && isGap(fixes[i - 1], r),
+    })),
     startAt: fixes.length ? new Date(fixes[0].t) : null,
     endAt: fixes.length ? new Date(fixes[fixes.length - 1].t) : null,
     source: hasSpeed ? (key === 'obdSpeed' ? 'obd' : 'gps') : null,
@@ -93,4 +101,32 @@ export function speedRoute(data) {
     hasUnknown: hasSpeed && solid.some((f) => f.properties.band === BAND_UNKNOWN),
     hasGap: features.some((f) => f.properties.gap),
   };
+}
+
+// Where the car was at time t (epoch ms), from the track of speedRoute: { lngLat, kmh, at }.
+// Between two fixes the place is worked out along the straight line between them; across a
+// gap, where the path is unknown, it is the nearer fix. Null before the first fix and after
+// the last (no position known there).
+export function trackAt(track, t) {
+  if (!track?.length || !Number.isFinite(t) || t < track[0].t || t > track[track.length - 1].t) {
+    return null;
+  }
+  let lo = 0;
+  let hi = track.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (track[mid].t <= t) lo = mid;
+    else hi = mid - 1;
+  }
+  const a = track[lo];
+  const b = track[lo + 1];
+  if (a.t === t || !b) return { lngLat: a.lngLat, kmh: a.kmh, at: a.t };
+  if (b.gap) {
+    const near = t - a.t <= b.t - t ? a : b;
+    return { lngLat: near.lngLat, kmh: near.kmh, at: near.t };
+  }
+  const f = (t - a.t) / (b.t - a.t);
+  const mix = (x, y) => x + (y - x) * f;
+  const kmh = a.kmh === null || b.kmh === null ? (f < 0.5 ? a.kmh : b.kmh) : mix(a.kmh, b.kmh);
+  return { lngLat: [mix(a.lngLat[0], b.lngLat[0]), mix(a.lngLat[1], b.lngLat[1])], kmh, at: t };
 }

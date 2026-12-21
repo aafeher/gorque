@@ -10,7 +10,8 @@
     readMapPalette,
     routeLayers,
   } from '@/components/map/mapStyle';
-  import { speedRoute } from '@/components/map/routeSpeed';
+  import { speedRoute, trackAt } from '@/components/map/routeSpeed';
+  import { useCursorStore } from '@/stores/cursorStore';
   import SpeedLegend from '@/components/map/SpeedLegend.vue';
   import MapControls from '@/components/map/MapControls.vue';
   import maplibregl from 'maplibre-gl';
@@ -29,6 +30,7 @@
 
   const mapStore = useMapStore();
   const { isDark } = useTheme();
+  const cursor = useCursorStore();
 
   const root = ref(null);
   const mapContainer = ref(null);
@@ -40,6 +42,8 @@
   // The route's points, for "Show the whole route", and its start and end markers.
   let routePoints = [];
   let markers = [];
+  // The fixes with their times, for the shared cursor (6.2).
+  let track = [];
 
   // After the DOM update, so the container is there for the first route.
   watch(
@@ -108,6 +112,9 @@
   onMounted(() => document.addEventListener('fullscreenchange', onFullscreenChange));
   onUnmounted(() => {
     document.removeEventListener('fullscreenchange', onFullscreenChange);
+    cancelAnimationFrame(hoverFrame);
+    cursor.hide('map');
+    cursorMarker?.remove();
     if (coversWindow.value) setCoversWindow(false);
     if (mapInstance.value) {
       mapInstance.value.remove();
@@ -134,6 +141,10 @@
     // Zoom, fit and full screen are MapControls; the speed legend takes the bottom left, so
     // the scale goes bottom right, over the attribution.
     mapInstance.value.addControl(new maplibregl.ScaleControl(), 'bottom-right');
+
+    mapInstance.value.on('mousemove', onMapPointer);
+    mapInstance.value.on('click', onMapPointer);
+    mapInstance.value.on('mouseout', onMapLeave);
 
     mapInstance.value.on('load', () => {
       mapLoaded = true;
@@ -168,8 +179,112 @@
     };
 
     routePoints = shown.points;
+    track = shown.track;
     addRouteMarkers(shown);
+    updateCursor();
     fitRoute(false);
+  }
+
+  // The shared cursor (6.2): where the car was at the moment picked on a chart or here, with
+  // the time and the speed the route is coloured by.
+  const clockSeconds = new Intl.DateTimeFormat('en-GB', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  });
+  let cursorMarker = null;
+  let cursorLabel = null;
+  let cursorOnMap = false;
+
+  function updateCursor() {
+    const map = mapInstance.value;
+    const at = map && cursor.time !== null ? trackAt(track, cursor.time) : null;
+    if (!at) {
+      cursorMarker?.remove();
+      cursorOnMap = false;
+      return;
+    }
+    if (!cursorMarker) {
+      const element = document.createElement('div');
+      element.className = 'gq-cursor';
+      element.dataset.marker = 'cursor';
+      element.setAttribute('aria-hidden', 'true');
+      cursorLabel = document.createElement('span');
+      cursorLabel.className = 'gq-cursor-label';
+      element.append(cursorLabel);
+      cursorMarker = new maplibregl.Marker({ element });
+    }
+    const speed = at.kmh === null ? '' : ` · ${Math.round(at.kmh)} km/h`;
+    cursorLabel.textContent = clockSeconds.format(cursor.time) + speed;
+    cursorMarker.setLngLat(at.lngLat);
+    if (!cursorOnMap) {
+      cursorMarker.addTo(map);
+      cursorOnMap = true;
+    }
+    // The label goes left of the mark near the right edge.
+    const x = map.project(at.lngLat).x;
+    cursorMarker
+      .getElement()
+      .classList.toggle('gq-cursor-flip', x > map.getContainer().clientWidth - 150);
+  }
+  watch(() => cursor.time, updateCursor);
+
+  // Hovering the route (or tapping it) picks the moment of the nearest point of it.
+  const HIT_PX = 12;
+  let hoverFrame = 0;
+  let hoverPoint = null;
+  function onMapPointer(event) {
+    hoverPoint = event.point;
+    if (!hoverFrame) hoverFrame = requestAnimationFrame(pickAtPointer);
+  }
+  function onMapLeave() {
+    hoverPoint = null;
+    cancelAnimationFrame(hoverFrame);
+    hoverFrame = 0;
+    setMapCursor(null);
+  }
+  function pickAtPointer() {
+    hoverFrame = 0;
+    setMapCursor(hoverPoint ? timeNear(hoverPoint) : null);
+  }
+  function setMapCursor(t) {
+    const canvas = mapInstance.value?.getCanvas();
+    if (t === null) {
+      cursor.hide('map');
+      if (canvas) canvas.style.cursor = '';
+    } else {
+      cursor.show(t, 'map');
+      if (canvas) canvas.style.cursor = 'crosshair';
+    }
+  }
+  // The time of the route nearest to a point on screen, within HIT_PX: the closer end of
+  // the nearest step between two fixes (not across a gap), or a fix.
+  function timeNear(point) {
+    const map = mapInstance.value;
+    if (!map || !track.length) return null;
+    const screen = track.map((fix) => map.project(fix.lngLat));
+    let best = null;
+    let bestD2 = HIT_PX * HIT_PX;
+    const consider = (i, d2) => {
+      if (d2 <= bestD2) {
+        bestD2 = d2;
+        best = track[i].t;
+      }
+    };
+    for (let i = 0; i < screen.length; i++) {
+      const b = screen[i];
+      consider(i, (b.x - point.x) ** 2 + (b.y - point.y) ** 2);
+      if (i === 0 || track[i].gap) continue;
+      const a = screen[i - 1];
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const length2 = dx * dx + dy * dy;
+      if (!length2) continue;
+      const f = Math.max(0, Math.min(1, ((point.x - a.x) * dx + (point.y - a.y) * dy) / length2));
+      consider(f < 0.5 ? i - 1 : i, (a.x + f * dx - point.x) ** 2 + (a.y + f * dy - point.y) ** 2);
+    }
+    return best;
   }
 
   const clock = new Intl.DateTimeFormat('en-GB', {
@@ -337,6 +452,33 @@
   }
   .gq-marker-end {
     border-radius: var(--radius);
+  }
+  /* The shared cursor: where the car was at the picked moment, with its time and speed. */
+  .gq-cursor {
+    width: 14px;
+    height: 14px;
+    border-radius: 9999px;
+    background: rgb(var(--color-fg));
+    border: 3px solid rgb(var(--color-map-land));
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
+    pointer-events: none;
+  }
+  .gq-cursor-label {
+    position: absolute;
+    left: calc(100% + 6px);
+    top: 50%;
+    transform: translateY(-50%);
+    padding: 1px 6px;
+    font: 500 11px/16px var(--font-mono);
+    white-space: nowrap;
+    color: rgb(var(--color-fg));
+    background: rgb(var(--color-surface) / 0.92);
+    border: 1px solid rgb(var(--color-line-strong));
+    border-radius: var(--radius-sm);
+  }
+  .gq-cursor-flip .gq-cursor-label {
+    left: auto;
+    right: calc(100% + 6px);
   }
   .gq-marker-end::after {
     content: '';

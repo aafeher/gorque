@@ -75,37 +75,19 @@ const clock = new Intl.DateTimeFormat('en-GB', {
 });
 export const formatClock = (ms) => clock.format(new Date(ms));
 
-const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-export const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => ESCAPES[c]);
-
-// The tooltip: the time, then each shown metric's reading at that time (value first, then
-// the name). Names come from the server, so they are escaped.
-export function tooltipHtml(time, rows) {
-  const items = rows
-    .map(
-      (row) =>
-        `<div class="gq-tip-row"><span class="gq-tip-key" style="background:${row.color}"></span>` +
-        `<span class="gq-tip-value${row.value === null ? ' gq-tip-none' : ''}">${
-          row.value === null ? '–' : escapeHtml(formatValue(row.value))
-        }${row.unit && row.value !== null ? ` <span class="gq-tip-unit">${escapeHtml(row.unit)}</span>` : ''}</span>` +
-        `<span class="gq-tip-name">${escapeHtml(row.name)}</span></div>`
-    )
-    .join('');
-  return `<div class="gq-tip"><div class="gq-tip-time">${formatClock(time)}</div>${items}</div>`;
-}
-
 // For each metric, its readings by time, to answer "what was every metric at this moment".
+// (Not by point index: Torque reads some metrics only now and then.)
 export function readingsByTime(series) {
-  return series.map((s) => new Map(s.data.map((p) => [p.x, p.y])));
+  return series.map((s) => new Map(s.data.filter((p) => p.y !== null).map((p) => [p.x, p.y])));
 }
 
 /**
- * The ApexCharts options for one chart.
- * chart: { series: [{ name, unit, data }] }; isShown(index): whether a metric is drawn.
+ * The ApexCharts options for one chart: chart is { series: [{ name, unit, data }] }.
+ * The cursor (a line, a dot on each metric and the readings) is not ApexCharts': ChartPanel
+ * draws it, so it can show the same moment on every chart and on the map.
  */
-export function chartOptions({ chart, palette, isDark, isShown = () => true }) {
+export function chartOptions({ chart, palette, isDark }) {
   const unit = sharedUnit(chart.series);
-  const readings = readingsByTime(chart.series);
   const axisText = { colors: palette.subtle, fontFamily: palette.mono, fontSize: '11px' };
 
   return {
@@ -149,7 +131,7 @@ export function chartOptions({ chart, palette, isDark, isShown = () => true }) {
       size: 0,
       strokeColors: palette.surface,
       strokeWidth: 2,
-      hover: { size: 5 },
+      hover: { size: 0 },
     },
     dataLabels: { enabled: false },
     legend: { show: false },
@@ -176,7 +158,7 @@ export function chartOptions({ chart, palette, isDark, isShown = () => true }) {
       },
       axisBorder: { show: true, color: palette.line },
       axisTicks: { show: true, color: palette.line },
-      crosshairs: { show: true, stroke: { color: palette.lineStrong, width: 1, dashArray: 0 } },
+      crosshairs: { show: false },
       tooltip: { enabled: false },
     },
     yaxis: {
@@ -198,26 +180,6 @@ export function chartOptions({ chart, palette, isDark, isShown = () => true }) {
       hover: { filter: { type: 'none' } },
       active: { filter: { type: 'none' } },
     },
-    tooltip: {
-      // The point nearest the pointer gives the time; the tooltip lists every shown metric
-      // at that time (metrics are read at different moments, so not by point index).
-      shared: false,
-      intersect: false,
-      followCursor: false,
-      custom: ({ seriesIndex, dataPointIndex, w }) => {
-        const time = w.globals.seriesX[seriesIndex]?.[dataPointIndex];
-        if (time === undefined) return '';
-        const rows = chart.series
-          .map((s, i) => ({ i, s }))
-          .filter(({ i, s }) => isShown(i) && s.data.length)
-          .map(({ i, s }) => ({
-            name: s.name,
-            unit: s.unit,
-            color: seriesColor(palette, i),
-            value: readings[i].get(time) ?? null,
-          }));
-        return tooltipHtml(time, rows);
-      },
-    },
+    tooltip: { enabled: false },
   };
 }

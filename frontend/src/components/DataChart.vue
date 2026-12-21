@@ -3,6 +3,7 @@
   import { ChartLine, CircleAlert, LoaderCircle } from '@lucide/vue';
   import { useChartStore } from '@/stores/chartStore';
   import { useTheme } from '@/composables/useTheme';
+  import { useCursorStore } from '@/stores/cursorStore';
   import ChartPanel from './charts/ChartPanel.vue';
   import { readChartPalette } from './charts/chartTheme';
 
@@ -22,6 +23,7 @@
 
   const chartStore = useChartStore();
   const theme = useTheme();
+  const cursor = useCursorStore();
 
   // The theme's colours and fonts. Read again after a theme change (also a system one) has
   // switched the class on <html>, so the new values are in effect.
@@ -42,6 +44,8 @@
   watch(
     () => [props.selectedDeviceId, props.selectedSessionId],
     ([deviceId, sessionId]) => {
+      // A moment of the route left behind means nothing on the next one.
+      cursor.hide();
       if (deviceId && sessionId) chartStore.fetchChartData(deviceId, sessionId);
     },
     { immediate: true }
@@ -87,6 +91,7 @@
         :key="chart.id"
         :chart="chart"
         :palette="palette"
+        :times="chartStore.times"
         class="py-4 first:pt-0 last:pb-0"
       />
     </div>

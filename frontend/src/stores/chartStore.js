@@ -31,6 +31,15 @@ export const useChartStore = defineStore('chart', () => {
   // The chart settings are the same for every route: loaded once, again only after a failure.
   let configLoaded = false;
 
+  // The time of every reading of the route (epoch ms, oldest first): where the shared cursor
+  // can stop.
+  const times = computed(() =>
+    Object.keys(chartData.value)
+      .map((time) => new Date(time).getTime())
+      .filter(Number.isFinite)
+      .sort((a, b) => a - b)
+  );
+
   // Each chart with its series: { id, title, type, series: [{ key, name, unit, data }] }.
   const allChartSeries = computed(() =>
     chartConfigurations.value.map((chart) => ({
@@ -110,6 +119,7 @@ export const useChartStore = defineStore('chart', () => {
   return {
     chartData,
     allChartSeries,
+    times,
     chartConfigurations,
     initialized,
     loading,
