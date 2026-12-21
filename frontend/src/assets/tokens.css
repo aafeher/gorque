@@ -45,9 +45,15 @@
   --color-speed-3: 20 184 166; /* #14B8A6 50–70 */
   --color-speed-4: 249 115 22; /* #F97316 70–90 */
   --color-speed-5: 220 38 38; /* #DC2626 90+ */
-  --color-rpm: 217 119 6; /* #D97706 */
-  --color-load: 124 58 237; /* #7C3AED */
-  --color-coolant: 219 39 119; /* #DB2777 */
+  /* Chart series, in this order (components/charts/chartTheme.js). Neighbours stay apart
+     for colour-blind readers in both themes: checked with the dataviz palette validator
+     (lightness band, chroma, protan/deutan and normal-vision distance, contrast on the card). */
+  --color-series-1: 13 148 136; /* #0D9488 teal */
+  --color-series-2: 217 119 6; /* #D97706 amber */
+  --color-series-3: 124 58 237; /* #7C3AED violet */
+  --color-series-4: 219 39 119; /* #DB2777 pink */
+  --color-series-5: 37 99 235; /* #2563EB blue */
+  --color-series-6: 234 88 12; /* #EA580C orange */
   --color-map-casing: 255 255 255; /* outline under the route line */
 
   /* Base map (components/map/mapStyle.js): quiet, so the route stands out. */
@@ -118,9 +124,13 @@
   --color-speed-3: 45 212 191; /* #2DD4BF */
   --color-speed-4: 251 146 60; /* #FB923C */
   --color-speed-5: 253 224 71; /* #FDE047 */
-  --color-rpm: 245 165 36; /* #F5A524 */
-  --color-load: 167 139 250; /* #A78BFA */
-  --color-coolant: 244 114 182; /* #F472B6 */
+  /* The same hues a step darker than the bright accents, inside the dark lightness band */
+  --color-series-1: 9 180 161; /* #09B4A1 teal */
+  --color-series-2: 210 138 5; /* #D28A05 amber */
+  --color-series-3: 161 133 243; /* #A185F3 violet */
+  --color-series-4: 232 103 171; /* #E867AB pink */
+  --color-series-5: 89 157 242; /* #599DF2 blue */
+  --color-series-6: 228 125 31; /* #E47D1F orange */
   --color-map-casing: 10 12 15; /* #0A0C0F */
 
   --color-map-land: 14 18 22; /* #0E1216 = sunken */

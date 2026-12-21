@@ -32,9 +32,6 @@ export default {
           'danger',
           'warning',
           'success',
-          'rpm',
-          'load',
-          'coolant',
           'map-casing',
         ]),
         speed: {
