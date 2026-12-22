@@ -21,7 +21,12 @@
   const props = defineProps({
     autoSelect: { type: Boolean, default: false },
   });
-  const emit = defineEmits(['vehicle-selected', 'route-selected', 'routes-changed']);
+  const emit = defineEmits([
+    'vehicle-selected',
+    'route-selected',
+    'routes-changed',
+    'stats-changed',
+  ]);
   const route = useRoute();
   const router = useRouter();
   const toasts = useToastStore();
@@ -47,6 +52,9 @@
   // The routes' figures for the list rows (8.2); the list works without them.
   const stats = ref(null);
   const statsState = ref('loading'); // loading | ready | error
+
+  // The route header's tiles compare with them too (8.3).
+  watch(stats, (value) => emit('stats-changed', value), { immediate: true });
 
   const routes = computed(() => toRoutes(sessions.value));
   // The page steps through them (earlier / later route).

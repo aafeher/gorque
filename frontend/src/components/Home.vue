@@ -40,6 +40,8 @@
 
   // The routes of the vehicle, newest first, for the header's earlier / later buttons.
   const routeItems = ref([]);
+  // Their figures by id (GET /session/stats), for the tiles' context; null until they come.
+  const routeStats = ref(null);
   const currentIndex = computed(() =>
     routeItems.value.findIndex((item) => item.id === selectedSessionId.value)
   );
@@ -121,6 +123,7 @@
         @vehicle-selected="handleDeviceSelected"
         @route-selected="handleSessionSelected"
         @routes-changed="routeItems = $event"
+        @stats-changed="routeStats = $event"
       />
     </div>
 
@@ -145,6 +148,8 @@
             :device-id="selectedDeviceId"
             :session-id="currentItem.id"
             :session="selectedSession"
+            :routes="routeItems"
+            :stats="routeStats"
           />
 
           <section

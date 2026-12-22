@@ -1,16 +1,22 @@
 <script setup>
   // The summary tiles of the selected route: distance, duration, speeds, consumption and RPM,
-  // worked out from the route's records (the same request the map makes, shared).
+  // worked out from the route's records (the same request the map makes, shared). Under each
+  // value (8.3): bars of the route and the drives before it, and their average, from the
+  // route figures the list has (GET /session/stats).
   import { computed, watch } from 'vue';
   import { useMapStore } from '@/stores/mapStore';
   import BaseSkeleton from '../ui/BaseSkeleton.vue';
   import { summarizeRoute, summaryTiles } from './routeStats';
+  import { tileContext } from './routeContext';
 
   const props = defineProps({
     deviceId: { type: String, required: true },
     sessionId: { type: String, required: true },
     // { StartTime, EndTime }, so the duration matches the route list.
     session: { type: Object, default: null },
+    // The vehicle's routes, newest first, and their figures by id (null until they come).
+    routes: { type: Array, default: () => [] },
+    stats: { type: Object, default: null },
   });
 
   const mapStore = useMapStore();
@@ -31,7 +37,15 @@
   const tiles = computed(() =>
     ready.value ? summaryTiles(summarizeRoute(mapStore.dataMap.data, props.session)) : null
   );
-  const labels = ['Distance', 'Duration', 'Avg speed', 'Max speed', 'Avg consumption', 'Max RPM'];
+  const context = computed(() => tileContext(props.routes, props.stats, props.sessionId));
+  const placeholders = [
+    ['distance', 'Distance'],
+    ['duration', 'Duration'],
+    ['avg-speed', 'Avg speed'],
+    ['max-speed', 'Max speed'],
+    ['consumption', 'Avg consumption'],
+    ['max-rpm', 'Max RPM'],
+  ];
 </script>
 
 <template>
@@ -62,12 +76,29 @@
           <dd class="gq-enter mt-1 min-h-[16px] truncate text-[11px] text-muted">
             {{ tile.note }}
           </dd>
+          <dd v-if="context?.[tile.id]" data-tile-context class="gq-enter mt-2.5">
+            <span class="flex h-[22px] items-end gap-[3px]" aria-hidden="true">
+              <span
+                v-for="(bar, i) in context[tile.id].bars"
+                :key="bar ? bar.id : `slot-${i}`"
+                class="flex-1 rounded-[1px]"
+                :class="bar && (bar.current ? 'bg-accent' : 'bg-line-control')"
+                :style="bar ? { height: `${bar.height}%` } : null"
+                :title="bar ? bar.title : null"
+                :data-current="bar?.current || null"
+              />
+            </span>
+            <span class="mt-1 block truncate text-[11px] text-subtle" aria-hidden="true">
+              {{ context[tile.id].caption }}
+            </span>
+            <span class="sr-only">{{ context[tile.id].spoken }}</span>
+          </dd>
         </div>
       </template>
       <template v-else>
         <div
-          v-for="label in labels"
-          :key="label"
+          v-for="[id, label] in placeholders"
+          :key="id"
           class="min-w-0 rounded-lg border border-line bg-surface px-3.5 py-3 shadow-sm"
         >
           <dt class="truncate text-xs text-muted">{{ label }}</dt>
@@ -78,6 +109,11 @@
             <BaseSkeleton v-else class="mt-1 h-6 w-16" />
           </dd>
           <dd class="mt-1 min-h-[16px]" />
+          <!-- the bars' room too, so the map below stays put when the figures come -->
+          <dd v-if="context?.[id] && !failed" class="mt-2.5" aria-hidden="true">
+            <BaseSkeleton class="h-[22px] w-full" />
+            <span class="mt-1 block text-[11px]">&nbsp;</span>
+          </dd>
         </div>
       </template>
     </dl>
