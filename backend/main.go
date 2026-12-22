@@ -43,6 +43,7 @@ func main() {
 
 	api.GET("/device", handlers.GetDeviceList)
 	api.GET("/session", handlers.GetSessionList)
+	api.GET("/session/stats", handlers.GetSessionStats)
 	api.GET("/data", handlers.GetData)
 
 	r.GET("/upload", handlers.Upload)
