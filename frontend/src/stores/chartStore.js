@@ -3,6 +3,7 @@ import { ref, computed } from 'vue';
 import { api } from '@/api/client';
 import { useMapStore } from '@/stores/mapStore';
 import { seriesPoints } from '@/components/charts/chartSeries';
+import { chartTitle, metricName } from '@/i18n';
 
 // Used when the server's chart settings cannot be loaded: the first chart the server sends.
 const FALLBACK_CHARTS = [
@@ -41,15 +42,16 @@ export const useChartStore = defineStore('chart', () => {
       .sort((a, b) => a - b)
   );
 
-  // Each chart with its series: { id, title, type, series: [{ key, name, unit, data }] }.
+  // Each chart with its series: { id, title, type, series: [{ key, name, unit, data }] }. The
+  // server's English names, in the language on show where there is a name for them.
   const allChartSeries = computed(() =>
     chartConfigurations.value.map((chart) => ({
       id: chart.id,
-      title: chart.title,
+      title: chartTitle(chart.title),
       type: chart.type || 'line',
       series: (chart.variables || []).map((variable) => ({
         key: variable.key,
-        name: variable.name,
+        name: metricName(variable.key, variable.name),
         unit: variable.unit || '',
         data: seriesPoints(chartData.value, variable.key),
       })),

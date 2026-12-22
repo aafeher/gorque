@@ -9,6 +9,7 @@
     shallowRef,
     watch,
   } from 'vue';
+  import { useI18n } from 'vue-i18n';
   import VueApexCharts from 'vue3-apexcharts';
   import { useCursorStore } from '@/stores/cursorStore';
   import { useRangeStore } from '@/stores/rangeStore';
@@ -31,6 +32,7 @@
     times: { type: Array, default: () => [] },
   });
 
+  const { t } = useI18n();
   const titleId = computed(() => `chart-${props.chart.id}-title`);
   const unit = computed(() => sharedUnit(props.chart.series));
 
@@ -296,26 +298,23 @@
     cursor.hide(keysSource.value);
     rangeStore.setAnchor(null);
   };
-  const keysHelp =
-    'Arrow keys, Page Up, Page Down, Home and End move through the readings. ' +
-    'Enter twice picks a stretch, from the first reading to the second. Escape clears.';
+  const keysHelp = computed(() => t('chart.keys'));
 
   // On a narrow chart the readings leave out the names: the legend right above has them,
   // with the same colour keys.
   const COMPACT_PX = 480;
 
-  const label = computed(() => `${props.chart.title}, readings over time`);
+  const label = computed(() => t('chart.label', { title: props.chart.title }));
   const valueText = computed(() => {
-    if (!at.value) return 'No moment picked. Use the arrow keys to move along the route.';
+    if (!at.value) return t('chart.noMoment');
     const parts = at.value.rows.map(
       (row) =>
-        `${row.name} ${row.value === null ? 'no reading' : formatValue(row.value)}${
+        `${row.name} ${row.value === null ? t('chart.noReading') : formatValue(row.value)}${
           row.value !== null && row.unit ? ' ' + row.unit : ''
         }`
     );
     const start = rangeStore.anchor;
-    const marking =
-      start === null ? '' : `. Stretch from ${formatClock(start)}, Enter to end it here`;
+    const marking = start === null ? '' : `. ${t('chart.marking', { time: formatClock(start) })}`;
     return `${formatClock(at.value.t)}: ${parts.join(', ')}${marking}`;
   });
 </script>
@@ -324,7 +323,7 @@
   <section :aria-labelledby="titleId" class="gq-chart gq-enter" :data-chart="chart.id">
     <header class="flex flex-wrap items-baseline gap-x-4 gap-y-1.5">
       <h3 :id="titleId" class="text-[13px] font-semibold text-fg">{{ chart.title }}</h3>
-      <ul class="flex flex-wrap items-center gap-x-1 gap-y-0.5" aria-label="Metrics">
+      <ul class="flex flex-wrap items-center gap-x-1 gap-y-0.5" :aria-label="t('chart.metrics')">
         <li v-for="(s, i) in chart.series" :key="s.key">
           <button
             type="button"
@@ -340,10 +339,10 @@
             :disabled="!s.data.length"
             :title="
               !s.data.length
-                ? 'No readings on this route'
+                ? t('chart.noReadings')
                 : isShown(s)
-                  ? `Hide ${s.name}`
-                  : `Show ${s.name}`
+                  ? t('chart.hide', { name: s.name })
+                  : t('chart.show', { name: s.name })
             "
             :data-metric="s.key"
             @click="toggle(s)"
@@ -360,7 +359,7 @@
             <span v-if="s.unit && !unit" class="font-mono text-[11px] text-subtle">{{
               s.unit
             }}</span>
-            <span v-if="!s.data.length" class="text-[11px]">· no data</span>
+            <span v-if="!s.data.length" class="text-[11px]">{{ t('chart.noData') }}</span>
           </button>
         </li>
       </ul>
@@ -388,7 +387,7 @@
         class="pointer-events-none absolute inset-0 z-[1] flex items-center justify-center text-sm text-subtle"
         data-chart-empty
       >
-        None of these metrics has a reading on this route.
+        {{ t('chart.noneHasReading') }}
       </p>
       <VueApexCharts
         ref="plot"

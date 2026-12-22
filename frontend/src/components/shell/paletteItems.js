@@ -1,7 +1,8 @@
 // What the command palette (7.2) lists. Plain functions, no Vue, so they can be tested on
 // their own. Routes are searched as in the route list (by day, date or time); commands
-// by the start of any word of their name, group or keywords.
-import { filterRoutes } from '../routes/routeFormat.js';
+// by the start of any word of their name, group or keywords; both without case and accents.
+import { filterRoutes, foldText } from '../routes/routeFormat.js';
+import { t } from '../../i18n/index.js';
 
 // At most this many routes for a search; the rest are counted.
 export const ROUTE_LIMIT = 50;
@@ -15,14 +16,14 @@ export function paletteRoutes(vehicles, routesOf) {
   const multi = (vehicles?.length || 0) > 1;
   const all = [];
   for (const vehicle of vehicles || []) {
-    const name = vehicle.ProfileName || 'Unnamed vehicle';
+    const name = vehicle.ProfileName || t('common.unnamedVehicle');
     for (const row of routesOf?.[vehicle.DeviceID] || []) {
       all.push({
         ...row,
         key: `${vehicle.DeviceID}:${row.id}`,
         vehicleId: vehicle.DeviceID,
         vehicleName: multi ? name : '',
-        searchText: multi ? `${row.searchText} ${name.toLowerCase()}` : row.searchText,
+        searchText: multi ? `${row.searchText} ${foldText(name)}` : row.searchText,
       });
     }
   }
@@ -30,8 +31,7 @@ export function paletteRoutes(vehicles, routesOf) {
 }
 
 const words = (text) =>
-  String(text || '')
-    .toLowerCase()
+  foldText(text || '')
     .split(/[^\p{L}\p{N}]+/u)
     .filter(Boolean);
 
@@ -93,13 +93,13 @@ export function paletteSections({
     if (recentRows.length)
       sections.push({
         id: 'recent',
-        label: 'Recent',
+        label: t('palette.section.recent'),
         items: recentRows.map((r) => routeItem(r, true)),
       });
     if (newest.length)
       sections.push({
         id: 'newest',
-        label: 'Newest routes',
+        label: t('palette.section.newest'),
         items: newest.map((r) => routeItem(r)),
       });
     return {
@@ -113,7 +113,7 @@ export function paletteSections({
   if (found.length) {
     sections.push({
       id: 'routes',
-      label: 'Routes',
+      label: t('palette.section.routes'),
       items: found.slice(0, ROUTE_LIMIT).map((r) => routeItem(r)),
     });
   }

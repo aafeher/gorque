@@ -1,5 +1,6 @@
 <script setup>
   import { computed, ref, watch } from 'vue';
+  import { useI18n } from 'vue-i18n';
   import { ChartLine } from '@lucide/vue';
   import { useChartStore } from '@/stores/chartStore';
   import { useTheme } from '@/composables/useTheme';
@@ -26,6 +27,7 @@
     },
   });
 
+  const { t } = useI18n();
   const chartStore = useChartStore();
   const theme = useTheme();
   const cursor = useCursorStore();
@@ -71,14 +73,14 @@
     <BaseAlert v-if="configFailed" tone="info" class="mb-4" data-config-error>
       <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span class="min-w-0 flex-1">
-          Couldn't load your chart settings, so only the speed chart is shown.
+          {{ t('chart.configFailed') }}
         </span>
         <button
           type="button"
           class="font-medium text-accent hover:underline"
           @click="chartStore.fetchChartConfigurations()"
         >
-          Try again
+          {{ t('common.tryAgain') }}
         </button>
       </div>
     </BaseAlert>
@@ -96,10 +98,8 @@
       v-else-if="state !== 'ready'"
       :icon="ChartLine"
       class="min-h-[240px]"
-      :title="state === 'error' ? 'Charts not loaded' : 'No readings in this route'"
-      :description="
-        state === 'error' ? 'They appear once the route loads.' : 'Torque sent it empty.'
-      "
+      :title="state === 'error' ? t('chart.notLoaded') : t('chart.empty')"
+      :description="state === 'error' ? t('chart.notLoadedText') : t('chart.emptyText')"
       :data-chart-state="state"
     />
 

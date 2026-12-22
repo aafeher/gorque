@@ -1,6 +1,7 @@
 <script setup>
   // The selected vehicle as a button; it opens a menu of all vehicles.
   import { computed } from 'vue';
+  import { useI18n } from 'vue-i18n';
   import { Car, Check, ChevronsUpDown } from '@lucide/vue';
   import BaseMenu from '../ui/BaseMenu.vue';
   import { vehicleSummary } from './vehicleProfile';
@@ -10,9 +11,10 @@
     selectedId: { type: String, default: null },
   });
   const emit = defineEmits(['select']);
+  const { t } = useI18n();
 
   const selected = computed(() => props.vehicles.find((v) => v.DeviceID === props.selectedId));
-  const name = (vehicle) => vehicle?.ProfileName || 'Unnamed vehicle';
+  const name = (vehicle) => vehicle?.ProfileName || t('common.unnamedVehicle');
 
   function choose(vehicle, close) {
     close({ focusTrigger: true });
@@ -21,13 +23,13 @@
 </script>
 
 <template>
-  <BaseMenu label="Vehicles" panel-class="left-0 w-full">
+  <BaseMenu :label="t('vehicle.menu')" panel-class="left-0 w-full">
     <template #trigger="{ attrs }">
       <button
         v-bind="attrs"
         type="button"
         class="flex w-full items-center gap-3 rounded-lg border border-line bg-surface px-3 py-2.5 text-left transition-colors hover:border-line-strong hover:bg-raised"
-        :aria-label="`Vehicle: ${name(selected)}. Change vehicle`"
+        :aria-label="t('vehicle.change', { name: name(selected) })"
       >
         <span
           class="flex h-9 w-9 flex-none items-center justify-center rounded bg-raised text-accent"

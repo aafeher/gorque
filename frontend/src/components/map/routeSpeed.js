@@ -11,14 +11,14 @@ import {
 } from '../routes/routeStats.js';
 
 // Lower limits of the bands 2–5 in km/h (band 1 is below 30). The colours are the
-// --color-speed-1 … -5 tokens.
+// --color-speed-1 … -5 tokens; each band is read out as map.band.b1 … b5.
 export const SPEED_LIMITS = [30, 50, 70, 90];
 export const SPEED_BANDS = [
-  { band: 1, from: '0', spoken: 'under 30 km/h' },
-  { band: 2, from: '30', spoken: '30 to 50 km/h' },
-  { band: 3, from: '50', spoken: '50 to 70 km/h' },
-  { band: 4, from: '70', spoken: '70 to 90 km/h' },
-  { band: 5, from: '90+', spoken: '90 km/h and over' },
+  { band: 1, from: '0' },
+  { band: 2, from: '30' },
+  { band: 3, from: '50' },
+  { band: 4, from: '70' },
+  { band: 5, from: '90+' },
 ];
 
 // The band property of a piece: 1–5 by speed, 0 for no speed reading, -1 when the route

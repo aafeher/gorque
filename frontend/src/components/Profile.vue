@@ -4,11 +4,13 @@
   // the field it is about where there is one.
   import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
   import { storeToRefs } from 'pinia';
+  import { useI18n } from 'vue-i18n';
   import { CircleAlert, LogOut } from '@lucide/vue';
   import { api } from '@/api/client';
   import { describeError } from '@/api/errors';
   import { useAccountStore } from '@/stores/accountStore';
   import { useToastStore } from '@/stores/toastStore';
+  import { say } from '@/i18n';
   import { PASSWORD_MIN } from './auth/authForm';
   import { checkName, checkPasswordChange, describeProfileError } from './profile/profileForm';
   import { initialsOf } from './shell/initials';
@@ -24,6 +26,7 @@
   // than an attribute on the page.
   defineProps({ token: { type: String, default: null } });
   const emit = defineEmits(['logout']);
+  const { t } = useI18n();
 
   const account = useAccountStore();
   const { user, state } = storeToRefs(account);
@@ -39,7 +42,7 @@
     document.getElementById(id)?.focus();
   }
 
-  // Name. The field follows the saved name until it is edited.
+  // Name. The field follows the saved name until it is edited. Errors are messages (say).
   const name = ref('');
   const nameError = ref('');
   const nameFormError = ref('');
@@ -77,7 +80,7 @@
         id: 'profile-name',
         tone: 'success',
         timeout: 4000,
-        message: next ? 'Name saved.' : 'Name removed: you go by your email.',
+        message: next ? 'profile.name.saved' : 'profile.name.removed',
       });
     } catch (err) {
       const { field, message } = describeProfileError(err);
@@ -122,7 +125,7 @@
         id: 'profile-password',
         tone: 'success',
         timeout: 4000,
-        message: 'Password changed. You stay signed in.',
+        message: 'profile.password.changed',
       });
     } catch (err) {
       const { field, message } = describeProfileError(err);
@@ -146,8 +149,8 @@
     class="mx-auto w-full max-w-4xl px-4 pb-12 pt-6 focus:outline-none sm:px-6 lg:pt-8"
   >
     <header class="pb-2">
-      <h1 class="text-xl font-semibold tracking-tight text-fg">Profile</h1>
-      <p class="mt-1 text-sm text-muted">Your account, the name it goes by and its password.</p>
+      <h1 class="text-xl font-semibold tracking-tight text-fg">{{ t('page.profile') }}</h1>
+      <p class="mt-1 text-sm text-muted">{{ t('profile.lead') }}</p>
     </header>
 
     <BaseEmptyState
@@ -156,16 +159,18 @@
       role="alert"
       tone="danger"
       :icon="CircleAlert"
-      title="Couldn't load your profile"
+      :title="t('profile.loadFailed')"
       :description="loadError"
       class="mt-6 rounded-lg border border-line bg-surface"
     >
-      <BaseButton variant="secondary" size="sm" @click="account.load()">Try again</BaseButton>
+      <BaseButton variant="secondary" size="sm" @click="account.load()">{{
+        t('common.tryAgain')
+      }}</BaseButton>
     </BaseEmptyState>
 
     <!-- Loading: the sections' frames, with placeholders where the values go -->
     <div v-else-if="!user" data-profile-state="loading">
-      <p class="sr-only" role="status">Loading your profile…</p>
+      <p class="sr-only" role="status">{{ t('profile.loading') }}</p>
       <div
         v-for="n in 3"
         :key="n"
@@ -186,8 +191,10 @@
     <div v-else class="divide-y divide-line">
       <section :class="sectionClass" aria-labelledby="profile-account">
         <div>
-          <h2 id="profile-account" class="text-sm font-semibold text-fg">Account</h2>
-          <p class="mt-1 text-sm text-muted">Who you are signed in as.</p>
+          <h2 id="profile-account" class="text-sm font-semibold text-fg">
+            {{ t('profile.account.title') }}
+          </h2>
+          <p class="mt-1 text-sm text-muted">{{ t('profile.account.lead') }}</p>
         </div>
         <BaseCard>
           <div class="flex items-center gap-3">
@@ -203,7 +210,7 @@
                 class="truncate font-medium"
                 :class="user.name ? 'text-fg' : 'text-muted'"
               >
-                {{ user.name || 'No name yet' }}
+                {{ user.name || t('profile.account.noName') }}
               </p>
               <p class="truncate text-sm text-muted">{{ user.email }}</p>
             </div>
@@ -211,12 +218,12 @@
           <dl
             class="mt-4 grid gap-x-6 gap-y-3 border-t border-line pt-4 text-sm sm:grid-cols-[8rem_minmax(0,1fr)]"
           >
-            <dt class="text-muted">Email</dt>
+            <dt class="text-muted">{{ t('profile.account.email') }}</dt>
             <dd class="min-w-0">
               <span class="break-all text-fg">{{ user.email }}</span>
-              <p class="mt-0.5 text-xs text-subtle">Your Torque app uploads with this address.</p>
+              <p class="mt-0.5 text-xs text-subtle">{{ t('profile.account.emailHint') }}</p>
             </dd>
-            <dt class="text-muted">Account ID</dt>
+            <dt class="text-muted">{{ t('profile.account.id') }}</dt>
             <dd class="select-all font-mono text-fg-secondary">{{ user.id }}</dd>
           </dl>
         </BaseCard>
@@ -224,24 +231,26 @@
 
       <section :class="sectionClass" aria-labelledby="profile-name-heading">
         <div>
-          <h2 id="profile-name-heading" class="text-sm font-semibold text-fg">Name</h2>
-          <p class="mt-1 text-sm text-muted">Shown in the account menu.</p>
+          <h2 id="profile-name-heading" class="text-sm font-semibold text-fg">
+            {{ t('profile.name.title') }}
+          </h2>
+          <p class="mt-1 text-sm text-muted">{{ t('profile.name.lead') }}</p>
         </div>
         <BaseCard>
           <form class="space-y-4" novalidate @submit.prevent="saveName">
-            <BaseAlert v-if="nameFormError" tone="danger">{{ nameFormError }}</BaseAlert>
+            <BaseAlert v-if="nameFormError" tone="danger">{{ say(nameFormError) }}</BaseAlert>
             <BaseInput
               id="profile-name"
               v-model="name"
-              label="Your name"
+              :label="t('profile.name.label')"
               autocomplete="name"
-              hint="Leave it empty to go by your email."
-              :error="nameError"
+              :hint="t('profile.name.hint')"
+              :error="say(nameError)"
               @update:model-value="onNameInput"
             />
             <div class="flex justify-end">
               <BaseButton type="submit" :loading="savingName" :disabled="!nameChanged">
-                Save name
+                {{ t('profile.name.save') }}
               </BaseButton>
             </div>
           </form>
@@ -250,12 +259,16 @@
 
       <section :class="sectionClass" aria-labelledby="profile-password-heading">
         <div>
-          <h2 id="profile-password-heading" class="text-sm font-semibold text-fg">Password</h2>
-          <p class="mt-1 text-sm text-muted">You stay signed in on this device.</p>
+          <h2 id="profile-password-heading" class="text-sm font-semibold text-fg">
+            {{ t('profile.password.title') }}
+          </h2>
+          <p class="mt-1 text-sm text-muted">{{ t('profile.password.lead') }}</p>
         </div>
         <BaseCard>
           <form class="space-y-4" novalidate @submit.prevent="changePassword">
-            <BaseAlert v-if="passwordFormError" tone="danger">{{ passwordFormError }}</BaseAlert>
+            <BaseAlert v-if="passwordFormError" tone="danger">{{
+              say(passwordFormError)
+            }}</BaseAlert>
             <!-- for password managers: whose password this is -->
             <input
               type="email"
@@ -269,30 +282,32 @@
             <BasePasswordInput
               :id="fieldIds.current"
               v-model="password.current"
-              label="Current password"
+              :label="t('profile.password.current')"
               autocomplete="current-password"
-              :error="passwordErrors.current"
+              :error="say(passwordErrors.current)"
               @update:model-value="onPasswordInput('current')"
             />
             <BasePasswordInput
               :id="fieldIds.next"
               v-model="password.next"
-              label="New password"
+              :label="t('profile.password.next')"
               autocomplete="new-password"
-              :hint="`At least ${PASSWORD_MIN} characters.`"
-              :error="passwordErrors.next"
+              :hint="t('profile.password.hint', { min: PASSWORD_MIN })"
+              :error="say(passwordErrors.next)"
               @update:model-value="onPasswordInput('next')"
             />
             <BasePasswordInput
               :id="fieldIds.confirm"
               v-model="password.confirm"
-              label="Confirm new password"
+              :label="t('profile.password.confirm')"
               autocomplete="new-password"
-              :error="passwordErrors.confirm"
+              :error="say(passwordErrors.confirm)"
               @update:model-value="onPasswordInput('confirm')"
             />
             <div class="flex justify-end">
-              <BaseButton type="submit" :loading="savingPassword">Change password</BaseButton>
+              <BaseButton type="submit" :loading="savingPassword">{{
+                t('profile.password.submit')
+              }}</BaseButton>
             </div>
           </form>
         </BaseCard>
@@ -300,16 +315,18 @@
 
       <section :class="sectionClass" aria-labelledby="profile-session-heading">
         <div>
-          <h2 id="profile-session-heading" class="text-sm font-semibold text-fg">Session</h2>
-          <p class="mt-1 text-sm text-muted">On this device.</p>
+          <h2 id="profile-session-heading" class="text-sm font-semibold text-fg">
+            {{ t('profile.session.title') }}
+          </h2>
+          <p class="mt-1 text-sm text-muted">{{ t('profile.session.lead') }}</p>
         </div>
         <BaseCard>
           <div class="flex flex-wrap items-center justify-between gap-3">
             <p class="min-w-0 flex-1 text-sm text-fg-secondary">
-              It renews itself while you use gorque, and ends after a while without use.
+              {{ t('profile.session.text') }}
             </p>
             <BaseButton variant="secondary" :icon="LogOut" @click="emit('logout')">
-              Sign out
+              {{ t('account.signOut') }}
             </BaseButton>
           </div>
         </BaseCard>

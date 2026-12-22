@@ -4,6 +4,7 @@
   // north. Each label is the accessible name and shows as a tooltip on hover and keyboard
   // focus, like the navigation rail's.
   import { computed, onBeforeUnmount, ref, watch } from 'vue';
+  import { useI18n } from 'vue-i18n';
   import { Compass, Maximize, Minimize, Minus, Plus, Route } from '@lucide/vue';
 
   const props = defineProps({
@@ -12,6 +13,7 @@
     fullscreen: { type: Boolean, default: false },
   });
   const emit = defineEmits(['fit', 'toggle-fullscreen']);
+  const { t } = useI18n();
 
   const zoom = ref(0);
   const minZoom = ref(0);
@@ -47,24 +49,24 @@
       {
         id: 'zoom-in',
         icon: Plus,
-        label: 'Zoom in',
+        label: t('map.zoomIn'),
         disabled: zoom.value >= maxZoom.value - 0.01,
         run: () => props.map?.zoomIn(),
       },
       {
         id: 'zoom-out',
         icon: Minus,
-        label: 'Zoom out',
+        label: t('map.zoomOut'),
         disabled: zoom.value <= minZoom.value + 0.01,
         run: () => props.map?.zoomOut(),
       },
     ],
     [
-      { id: 'fit', icon: Route, label: 'Show the whole route', run: () => emit('fit') },
+      { id: 'fit', icon: Route, label: t('map.fit'), run: () => emit('fit') },
       {
         id: 'fullscreen',
         icon: props.fullscreen ? Minimize : Maximize,
-        label: props.fullscreen ? 'Exit full screen' : 'Full screen',
+        label: props.fullscreen ? t('map.exitFullscreen') : t('map.fullscreen'),
         run: () => emit('toggle-fullscreen'),
       },
     ],
@@ -74,7 +76,7 @@
             {
               id: 'north',
               icon: Compass,
-              label: 'Turn north up',
+              label: t('map.north'),
               // The needle points where north is.
               rotate: -bearing.value - 45,
               run: () => props.map?.resetNorthPitch(),
@@ -86,7 +88,7 @@
 </script>
 
 <template>
-  <div role="group" aria-label="Map controls" class="flex flex-col items-end gap-2">
+  <div role="group" :aria-label="t('map.controls')" class="flex flex-col items-end gap-2">
     <div
       v-for="(group, index) in groups"
       :key="index"

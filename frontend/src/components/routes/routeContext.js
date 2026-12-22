@@ -1,5 +1,6 @@
 import { formatDuration } from './routeFormat.js';
 import { numberFormat } from '../../i18n/locale.js';
+import { t } from '../../i18n/index.js';
 
 // The context under each summary tile (8.3, design R6): the route next to the ones before
 // it. One bar per route, the current one last; under them the average of those routes.
@@ -16,7 +17,7 @@ const TILE_FIGURES = {
   'avg-speed': { key: 'avgKmh', format: (v) => `${whole.format(v)} km/h` },
   'max-speed': { key: 'maxKmh', format: (v) => `${whole.format(v)} km/h` },
   consumption: { key: 'consumption', format: (v) => `${one.format(v)} L/100 km` },
-  'max-rpm': { key: 'maxRpm', format: (v) => `${whole.format(v)} rpm` },
+  'max-rpm': { key: 'maxRpm', format: (v) => `${whole.format(v)} ${t('unit.rpm')}` },
 };
 
 // The routes to compare, oldest first: the current one and the drives before it. Routes
@@ -66,8 +67,8 @@ export function tileContext(routes, statsById, currentId) {
     );
     context[tileId] = {
       bars: [...Array(CONTEXT_SIZE - set.length).fill(null), ...bars],
-      caption: `Ø ${format(mean)} · last ${set.length}`,
-      spoken: `Average of the last ${set.length} routes: ${format(mean)}.`,
+      caption: t('tile.context', { value: format(mean), n: set.length }),
+      spoken: t('tile.contextSpoken', { value: format(mean), n: set.length }),
     };
   }
   return context;

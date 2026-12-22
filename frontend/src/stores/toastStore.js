@@ -2,7 +2,8 @@ import { defineStore } from 'pinia';
 import { ref } from 'vue';
 
 // Short notes in a corner of the screen (7.1): { id, tone, message, action }. tone: info,
-// success, warning or danger; action: { label, run }. They go by themselves after
+// success, warning or danger; action: { label, run }. message and label: words, a message
+// key or a function that makes the words (i18n say), so they follow a language switch. They go by themselves after
 // `timeout` ms (0: they stay until dismissed); the time stands still while the pointer or
 // the focus is on them. Showing one with the id of one on screen replaces it.
 const MAX_SHOWN = 3;

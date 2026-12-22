@@ -5,6 +5,7 @@
   // Each row (8.2): the times and the distance; under them the duration, the average speed
   // and the route's speed over time, all drawn against the vehicle's fastest stretch.
   import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+  import { useI18n } from 'vue-i18n';
   import { Search, X } from '@lucide/vue';
   import BaseButton from '../ui/BaseButton.vue';
   import BaseSkeleton from '../ui/BaseSkeleton.vue';
@@ -19,6 +20,7 @@
     statsState: { type: String, default: 'ready' },
   });
   const emit = defineEmits(['select', 'retry-stats']);
+  const { t } = useI18n();
 
   const query = ref('');
   const searchInput = ref(null);
@@ -36,8 +38,8 @@
   });
   const countText = computed(() =>
     query.value.trim()
-      ? `${matches.value.length} of ${props.routes.length}`
-      : `${props.routes.length} total`
+      ? t('route.list.countOf', { shown: matches.value.length, total: props.routes.length })
+      : t('route.list.total', { total: props.routes.length })
   );
   // The one row that Tab lands on: the selected route if it is shown, else the first.
   const tabStopId = computed(() =>
@@ -125,9 +127,9 @@
         ref="searchInput"
         v-model="query"
         type="search"
-        aria-label="Search routes"
+        :aria-label="t('route.list.search')"
         aria-describedby="route-search-help"
-        placeholder="Search routes"
+        :placeholder="t('route.list.search')"
         class="block h-10 w-full appearance-none rounded border border-line-control bg-surface pl-9 pr-9 text-sm text-fg placeholder:text-faint focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent [&::-webkit-search-cancel-button]:hidden"
         @keydown="onSearchKeydown"
       />
@@ -141,18 +143,18 @@
         v-else
         type="button"
         class="absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded text-subtle hover:text-fg"
-        aria-label="Clear search"
+        :aria-label="t('route.list.clear')"
         @click="clearSearch"
       >
         <X class="h-4 w-4" aria-hidden="true" />
       </button>
       <p id="route-search-help" class="sr-only">
-        Search by day, date or time, for example "jun 21" or "12:44". Press slash to come back here.
+        {{ t('route.list.searchHelp') }}
       </p>
     </div>
 
     <div class="flex items-baseline justify-between px-1">
-      <h2 class="text-sm font-semibold text-fg">Routes</h2>
+      <h2 class="text-sm font-semibold text-fg">{{ t('route.list.title') }}</h2>
       <span class="font-mono text-xs text-subtle" aria-live="polite">{{ countText }}</span>
     </div>
     <p
@@ -161,9 +163,9 @@
       role="status"
       class="-mt-1 flex items-center justify-between gap-2 px-1 text-xs text-subtle"
     >
-      Distances and speeds couldn't be loaded.
+      {{ t('route.list.statsFailed') }}
       <BaseButton variant="ghost" size="sm" class="-my-1" @click="emit('retry-stats')">
-        Try again
+        {{ t('common.tryAgain') }}
       </BaseButton>
     </p>
 
@@ -266,9 +268,9 @@
       </div>
 
       <div v-if="!matches.length" class="px-3 py-6 text-center text-sm text-muted">
-        <p>No routes match “{{ query.trim() }}”.</p>
+        <p>{{ t('route.list.noMatch', { query: query.trim() }) }}</p>
         <BaseButton variant="ghost" size="sm" class="mt-2" @click="clearSearch">
-          Clear search
+          {{ t('route.list.clear') }}
         </BaseButton>
       </div>
     </div>

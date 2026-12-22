@@ -2,6 +2,7 @@
   // Top bar for signed-out pages, and for signed-in pages on small screens, where the
   // pages themselves are in the tab bar at the bottom and this bar keeps the theme switch
   // and the account menu.
+  import { useI18n } from 'vue-i18n';
   import { Search } from '@lucide/vue';
   import { PALETTE_KEYS, useCommandPalette } from '@/composables/useCommandPalette';
   import BaseButton from '../ui/BaseButton.vue';
@@ -14,6 +15,7 @@
   });
   defineEmits(['logout']);
 
+  const { t } = useI18n();
   const palette = useCommandPalette();
 </script>
 
@@ -24,7 +26,7 @@
       <a
         :href="href"
         class="flex items-center gap-2 text-fg"
-        aria-label="gorque home"
+        :aria-label="t('nav.home')"
         @click="navigate"
       >
         <span
@@ -40,8 +42,8 @@
       v-if="signedIn"
       type="button"
       class="flex h-9 w-9 items-center justify-center rounded text-subtle transition-colors hover:bg-raised hover:text-fg"
-      aria-label="Jump to…"
-      title="Jump to…"
+      :aria-label="t('nav.jumpTo')"
+      :title="t('nav.jumpTo')"
       aria-haspopup="dialog"
       :aria-keyshortcuts="PALETTE_KEYS"
       @click="palette.show()"
@@ -51,8 +53,8 @@
     <ThemeMenu placement="down" />
     <AccountMenu v-if="signedIn" :user="user" placement="down" @logout="$emit('logout')" />
     <template v-else>
-      <BaseButton variant="ghost" size="sm" to="/login">Sign in</BaseButton>
-      <BaseButton size="sm" to="/register">Create account</BaseButton>
+      <BaseButton variant="ghost" size="sm" to="/login">{{ t('nav.signIn') }}</BaseButton>
+      <BaseButton size="sm" to="/register">{{ t('nav.createAccount') }}</BaseButton>
     </template>
   </header>
 </template>

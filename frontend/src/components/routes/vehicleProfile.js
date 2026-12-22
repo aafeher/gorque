@@ -1,16 +1,16 @@
 // The vehicle profile Torque Pro uploads (Profile* fields of GET /device), as labelled,
 // grouped values with units. Bookkeeping fields (ID, UserID, Version, UpdatedAt, User) are
-// left out. Plain functions, no Vue. Numbers and dates are written in the language on show
-// (i18n/locale.js); the words are English until 9.2.
+// left out. Plain functions, no Vue. Numbers, dates and words are in the language on show.
 import { dateFormat, numberFormat } from '../../i18n/locale.js';
+import { t } from '../../i18n/index.js';
 
 // Torque's fuel type codes. 0 is petrol (the demo car); 1 is taken to be diesel, as in
 // Torque's list; any other code is shown as it is.
-const FUEL_TYPES = { 0: 'Petrol', 1: 'Diesel' };
+const FUEL_TYPES = { 0: 'vehicle.petrol', 1: 'vehicle.diesel' };
 
 export function fuelTypeName(code) {
   if (code === null || code === undefined || code === '') return '';
-  return FUEL_TYPES[code] || `Fuel code ${code}`;
+  return FUEL_TYPES[code] ? t(FUEL_TYPES[code]) : t('vehicle.fuelCode', { code });
 }
 
 const number = (digits) =>
@@ -36,7 +36,6 @@ const date = (value) => {
   const d = new Date(value);
   return Number.isNaN(d.getTime()) || d.getFullYear() < 2000 ? null : d;
 };
-const NOT_SET = 'Not set';
 
 export function formatDay(d) {
   return day.format(d);
@@ -62,49 +61,60 @@ export function vehicleSummary(device) {
   return parts.join(' · ');
 }
 
-// [{ id, title, fields: [{ id, label, value, hint?, mono? }] }]
+const FIELD_IDS = {
+  fuelType: 'fuel-type',
+  tankUsed: 'tank-used',
+  tankLeft: 'tank-left',
+  obd: 'obd-adjust',
+  mpg: 'mpg-adjust',
+  boost: 'boost-adjust',
+  deviceId: 'device-id',
+};
+
+// [{ id, title, fields: [{ id, label, value, unset?, hint?, mono? }] }]; unset: nothing to
+// show ("Not set", "—"), set dimmer.
 export function vehicleGroups(device) {
   const d = device || {};
+  const NOT_SET = t('vehicle.notSet');
+  // key: the message (vehicle.field.*); the id stays as it was (data-field).
+  const field = (key, value, more = {}) => ({
+    id: FIELD_IDS[key] || key,
+    label: t(`vehicle.field.${key}`),
+    value: value ?? NOT_SET,
+    unset: value === null || value === '—',
+    ...more,
+  });
+  const hint = (id) => ({ hint: t(`vehicle.field.${id}Hint`) });
   const factor = (value) => {
     const n = positive(value);
-    if (n === null) return NOT_SET;
-    return n === 1 ? '×1.00 (none)' : `×${two.format(n)}`;
+    if (n === null) return null;
+    return n === 1 ? t('vehicle.none', { value: `×${two.format(1)}` }) : `×${two.format(n)}`;
   };
 
   const capacity = positive(d.ProfileTankCapacity);
   const used = Number(d.ProfileTankUsed);
   const hasUsed = Number.isFinite(used) && used >= 0;
   const fuel = [
-    { id: 'fuel-type', label: 'Fuel type', value: fuelTypeName(d.ProfileFuelType) || NOT_SET },
-    {
-      id: 'tank',
-      label: 'Tank capacity',
-      value: capacity ? `${upToOne.format(capacity)} L` : NOT_SET,
-    },
+    field('fuelType', fuelTypeName(d.ProfileFuelType) || null),
+    field('tank', capacity ? `${upToOne.format(capacity)} L` : null),
   ];
-  if (hasUsed) {
-    fuel.push({
-      id: 'tank-used',
-      label: 'Used since fill-up',
-      value: `${one.format(used)} L`,
-    });
-  }
+  if (hasUsed) fuel.push(field('tankUsed', `${one.format(used)} L`));
   if (capacity && hasUsed) {
     const left = Math.max(0, capacity - used);
-    fuel.push({
-      id: 'tank-left',
-      label: 'Left in tank',
-      value: `${one.format(left)} L · ${whole.format((left / capacity) * 100)} %`,
-      hint: 'Estimate: capacity minus the fuel used since the tank was filled.',
-    });
+    fuel.push(
+      field(
+        'tankLeft',
+        `${one.format(left)} L · ${whole.format((left / capacity) * 100)} %`,
+        hint('tankLeft')
+      )
+    );
   }
   const price = positive(d.ProfileFuelCost);
-  fuel.push({
-    id: 'price',
-    label: 'Fuel price',
-    value: price ? `${two.format(price).replace(/\.00$/, '')} per litre` : NOT_SET,
-    hint: 'In the currency set in Torque.',
-  });
+  // 600, but 1.85
+  const priceText = price && (Number.isInteger(price) ? whole : two).format(price);
+  fuel.push(
+    field('price', price ? t('vehicle.perLitre', { price: priceText }) : null, hint('price'))
+  );
 
   const ve = positive(d.ProfileVe);
   const drag = positive(d.ProfileDragCoeff);
@@ -116,61 +126,43 @@ export function vehicleGroups(device) {
   return [
     {
       id: 'engine',
-      title: 'Engine and power',
+      title: t('vehicle.group.engine'),
       fields: [
-        { id: 'displacement', label: 'Displacement', value: displacementText(d) || NOT_SET },
-        {
-          id: 've',
-          label: 'Volumetric efficiency',
-          value: ve ? `${whole.format(ve)} %` : NOT_SET,
-          hint: 'How well the engine fills with air; gives the air flow when the car has no MAF sensor.',
-        },
-        {
-          id: 'drag',
-          label: 'Drag coefficient',
-          value: drag ? two.format(drag) : NOT_SET,
-          hint: 'Air resistance of the body (Cd), for the power estimate.',
-        },
+        field('displacement', displacementText(d) || null),
+        field('ve', ve ? `${whole.format(ve)} %` : null, hint('ve')),
+        field('drag', drag ? two.format(drag) : null, hint('drag')),
       ],
     },
-    { id: 'fuel', title: 'Fuel', fields: fuel },
+    { id: 'fuel', title: t('vehicle.group.fuel'), fields: fuel },
     {
       id: 'corrections',
-      title: 'Corrections',
+      title: t('vehicle.group.corrections'),
       fields: [
-        {
-          id: 'obd-adjust',
-          label: 'Speed (OBD)',
-          value: factor(d.ProfileOBDAdjust),
-          hint: 'Scales the speed the car reports.',
-        },
-        {
-          id: 'mpg-adjust',
-          label: 'Fuel economy',
-          value: factor(d.ProfileMPGAdjust),
-          hint: 'Scales the calculated fuel use.',
-        },
-        {
-          id: 'boost-adjust',
-          label: 'Boost',
-          value: Number.isFinite(boost) ? (boost === 0 ? '0 (none)' : two.format(boost)) : NOT_SET,
-          hint: 'Offset added to the turbo boost reading.',
-        },
+        field('obd', factor(d.ProfileOBDAdjust), hint('obd')),
+        field('mpg', factor(d.ProfileMPGAdjust), hint('mpg')),
+        field(
+          'boost',
+          Number.isFinite(boost)
+            ? boost === 0
+              ? t('vehicle.none', { value: '0' })
+              : two.format(boost)
+            : null,
+          hint('boost')
+        ),
       ],
     },
     {
       id: 'torque',
-      title: 'Torque uploads',
+      title: t('vehicle.group.torque'),
       fields: [
-        {
-          id: 'logged',
-          label: 'Distance logged',
-          value: Number.isFinite(logged) && logged >= 0 ? `${whole.format(logged)} km` : NOT_SET,
-          hint: "Driven with this profile in Torque; not the car's odometer.",
-        },
-        { id: 'first', label: 'First upload', value: first ? formatDay(first) : '—' },
-        { id: 'last', label: 'Last upload', value: last ? formatDayTime(last) : '—' },
-        { id: 'device-id', label: 'Device ID', value: d.DeviceID || '—', mono: true },
+        field(
+          'logged',
+          Number.isFinite(logged) && logged >= 0 ? `${whole.format(logged)} km` : null,
+          hint('logged')
+        ),
+        field('first', first ? formatDay(first) : '—'),
+        field('last', last ? formatDayTime(last) : '—'),
+        field('deviceId', d.DeviceID || '—', { mono: true }),
       ],
     },
   ];

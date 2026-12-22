@@ -1,11 +1,17 @@
 <script setup>
   // Mobile navigation (R11): a tab bar that stays at the bottom of the screen while the
   // page scrolls. Icons with short labels, the current page in the accent colour.
+  import { useI18n } from 'vue-i18n';
   import { navItems } from './navigation';
+
+  const { t } = useI18n();
 </script>
 
 <template>
-  <nav aria-label="Main" class="sticky bottom-0 z-40 flex border-t border-line bg-rail px-1 pb-2">
+  <nav
+    :aria-label="t('nav.main')"
+    class="sticky bottom-0 z-40 flex border-t border-line bg-rail px-1 pb-2"
+  >
     <router-link
       v-for="item in navItems"
       :key="item.to"
@@ -21,7 +27,7 @@
         @click="navigate"
       >
         <component :is="item.icon" class="h-5 w-5" aria-hidden="true" />
-        {{ item.label }}
+        {{ t(item.label) }}
       </a>
     </router-link>
   </nav>

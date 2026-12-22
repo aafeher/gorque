@@ -4,6 +4,7 @@
   // details. On a phone the list and the route are two screens: picking a route opens it,
   // "Routes" goes back to the list.
   import { computed, ref, watch } from 'vue';
+  import { useI18n } from 'vue-i18n';
   import { setPageTitle } from '@/composables/usePageTitle';
   import { useMapStore } from '@/stores/mapStore';
   import { useChartStore } from '@/stores/chartStore';
@@ -71,10 +72,16 @@
 
   // Where the page scrolls on the way between list and route: the router's scrollBehavior.
 
-  // The tab's title names the route on show (7.3).
-  watch(currentItem, (item) => setPageTitle(item ? `${item.dayLabel}, ${item.range}` : 'Routes'), {
-    immediate: true,
-  });
+  // The tab's title names the route on show (7.3), in the language on show.
+  const { t } = useI18n();
+  watch(
+    () =>
+      currentItem.value
+        ? `${currentItem.value.dayLabel}, ${currentItem.value.range}`
+        : t('page.routes'),
+    setPageTitle,
+    { immediate: true }
+  );
 
   // The route's records: one download for the tiles, the map and the charts. While it runs,
   // a thin bar along the top; when it fails, one note with "Try again" (7.1).
@@ -107,7 +114,7 @@
   <div v-if="token" class="flex flex-col lg:flex-row lg:items-start">
     <BaseProgress
       v-if="routeLoading"
-      label="Loading the route"
+      :label="t('route.loadingRoute')"
       class="fixed inset-x-0 top-0 z-[60]"
       data-route-progress
     />
@@ -153,7 +160,7 @@
           />
 
           <section
-            aria-label="Route map"
+            :aria-label="t('route.map')"
             class="h-[300px] overflow-hidden rounded-lg border border-line bg-surface shadow-sm sm:h-[380px] lg:h-[clamp(360px,55vh,620px)]"
           >
             <DataMap :selected-device-id="selectedDeviceId" :selected-session-id="currentItem.id" />
@@ -163,7 +170,9 @@
             aria-labelledby="telemetry-title"
             class="rounded-lg border border-line bg-surface p-4 shadow-sm"
           >
-            <h2 id="telemetry-title" class="mb-3 text-[15px] font-semibold text-fg">Telemetry</h2>
+            <h2 id="telemetry-title" class="mb-3 text-[15px] font-semibold text-fg">
+              {{ t('route.telemetry') }}
+            </h2>
             <DataChart
               :selected-device-id="selectedDeviceId"
               :selected-session-id="currentItem.id"
@@ -175,12 +184,8 @@
           v-else
           :icon="RouteIcon"
           class="rounded-lg border border-dashed border-line py-16"
-          :title="routeItems.length ? 'Pick a route' : 'No route to show'"
-          :description="
-            routeItems.length
-              ? 'Choose a route from the list to see its map and charts.'
-              : 'Routes appear here after an upload from Torque.'
-          "
+          :title="routeItems.length ? t('route.pick') : t('route.none')"
+          :description="routeItems.length ? t('route.pickText') : t('route.noneText')"
         />
 
         <VehicleDetails v-if="selectedDevice" :device="selectedDevice" />

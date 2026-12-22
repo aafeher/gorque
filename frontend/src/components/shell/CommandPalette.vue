@@ -6,6 +6,7 @@
   // Escape or a click outside closes, and the focus goes back where it was.
   import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
   import { useRoute, useRouter } from 'vue-router';
+  import { useI18n } from 'vue-i18n';
   import {
     Car,
     Check,
@@ -33,6 +34,7 @@
   import { paletteRoutes, paletteSections } from './paletteItems';
 
   const emit = defineEmits(['logout']);
+  const { t } = useI18n();
 
   const { open, hide, toggle } = useCommandPalette();
   const index = useRouteIndexStore();
@@ -64,82 +66,81 @@
     router.push({ path: '/', query: { vehicle: vehicleId, route: routeId } });
 
   const themes = [
-    { value: 'light', label: 'Light', icon: Sun },
-    { value: 'dark', label: 'Dark', icon: Moon },
-    { value: 'system', label: 'System', icon: Monitor },
+    { value: 'light', icon: Sun },
+    { value: 'dark', icon: Moon },
+    { value: 'system', icon: Monitor },
   ];
 
   const commands = computed(() => {
     const list = [];
     const rows = vehicleRoutes.value;
     const at = rows.findIndex((r) => r.id === openRoute.value);
-    const step = (id, label, row, icon, keywords) =>
+    // id: also the key of its name (palette.*) and its search words (palette.keywords.*).
+    const step = (id, row, icon) =>
       list.push({
         id,
-        group: 'Actions',
-        label,
+        group: t('palette.group.actions'),
+        label: t(`palette.${id}`),
         hint: when(row),
         icon,
-        keywords,
+        keywords: t(`palette.keywords.${id}`),
         run: () => goToRoute(vehicle.value, row.id),
       });
-    if (at >= 0 && rows[at + 1]) {
-      step('earlier', 'Earlier route', rows[at + 1], ChevronLeft, 'previous older back');
-    }
-    if (at > 0) step('later', 'Later route', rows[at - 1], ChevronRight, 'next newer forward');
-    if (rows[0] && at !== 0) step('newest', 'Newest route', rows[0], ChevronsRight, 'latest last');
+    if (at >= 0 && rows[at + 1]) step('earlier', rows[at + 1], ChevronLeft);
+    if (at > 0) step('later', rows[at - 1], ChevronRight);
+    if (rows[0] && at !== 0) step('newest', rows[0], ChevronsRight);
 
     if ((index.vehicles?.length || 0) > 1) {
       for (const v of index.vehicles) {
         const count = index.routesOf[v.DeviceID]?.length;
         list.push({
           id: `vehicle-${v.DeviceID}`,
-          group: 'Vehicles',
-          label: v.ProfileName || 'Unnamed vehicle',
+          group: t('palette.group.vehicles'),
+          label: v.ProfileName || t('common.unnamedVehicle'),
           hint:
             v.DeviceID === vehicle.value
-              ? 'On show'
+              ? t('palette.onShow')
               : count === undefined
                 ? ''
-                : `${count} route${count === 1 ? '' : 's'}`,
+                : t('palette.routes', count),
           icon: Car,
-          keywords: 'vehicle car',
+          keywords: t('palette.keywords.vehicle'),
           run: () => router.push({ path: '/', query: { vehicle: v.DeviceID } }),
         });
       }
     }
 
-    const page = (id, label, to, icon, keywords) =>
+    const page = (id, to, icon) =>
       list.push({
         id,
-        group: 'Pages',
-        label,
-        hint: route.path === to ? 'Current page' : '',
+        group: t('palette.group.pages'),
+        label: t(`nav.${id}`),
+        hint: route.path === to ? t('palette.currentPage') : '',
         icon,
-        keywords,
+        keywords: t(`palette.keywords.${id}`),
         run: () => router.push(to),
       });
-    page('dashboard', 'Dashboard', '/', LayoutDashboard, 'home routes map charts');
-    page('profile', 'Profile', '/profile', UserRound, 'account name password');
+    page('dashboard', '/', LayoutDashboard);
+    page('profile', '/profile', UserRound);
 
     for (const theme of themes) {
       list.push({
         id: `theme-${theme.value}`,
-        group: 'Theme',
-        label: theme.label,
-        spoken: `Theme: ${theme.label}`,
+        group: t('palette.group.theme'),
+        label: t(`theme.${theme.value}`),
+        spoken: t('theme.current', { mode: t(`theme.${theme.value}`) }),
         checked: mode.value === theme.value,
         icon: theme.icon,
-        keywords: 'appearance colour color mode',
+        keywords: t('palette.keywords.theme'),
         run: () => setMode(theme.value),
       });
     }
     list.push({
       id: 'sign-out',
-      group: 'Account',
-      label: 'Sign out',
+      group: t('palette.group.account'),
+      label: t('account.signOut'),
       icon: LogOut,
-      keywords: 'log out logout',
+      keywords: t('palette.keywords.signOut'),
       run: () => emit('logout'),
     });
     return list;
@@ -163,9 +164,11 @@
 
   const isOpenRoute = (row) => row.vehicleId === vehicle.value && row.id === openRoute.value;
   const routeName = (row) =>
-    [row.spoken, row.vehicleName, isOpenRoute(row) && 'on show'].filter(Boolean).join(', ');
+    [row.spoken, row.vehicleName, isOpenRoute(row) && t('palette.onShowSpoken')]
+      .filter(Boolean)
+      .join(', ');
   const commandName = (command) =>
-    [command.spoken || command.label, command.hint, command.checked && 'current']
+    [command.spoken || command.label, command.hint, command.checked && t('palette.current')]
       .filter(Boolean)
       .join(', ');
 
@@ -177,19 +180,19 @@
   const typed = computed(() => query.value.trim());
   const status = computed(() => {
     const { matched, total } = result.value;
-    if (waiting.value) return 'Loading your routes…';
-    if (!typed.value) return `${total} route${total === 1 ? '' : 's'}`;
+    if (waiting.value) return t('palette.loading');
+    if (!typed.value) return t('palette.routes', total);
     const commandCount = items.value.filter((i) => i.kind === 'command').length;
     const parts = [];
     if (matched) {
       parts.push(
         matched > items.value.length - commandCount
-          ? `${items.value.length - commandCount} of ${matched} routes shown`
-          : `${matched} route${matched === 1 ? '' : 's'}`
+          ? t('palette.shown', { shown: items.value.length - commandCount, matched })
+          : t('palette.routes', matched)
       );
     }
-    if (commandCount) parts.push(`${commandCount} command${commandCount === 1 ? '' : 's'}`);
-    return parts.join(', ') || 'No results';
+    if (commandCount) parts.push(t('palette.commands', commandCount));
+    return parts.join(', ') || t('palette.noResults');
   });
 
   watch(query, () => (active.value = 0));
@@ -298,7 +301,7 @@
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Jump to a route or a command"
+          :aria-label="t('palette.dialog')"
           class="gq-palette-panel relative flex max-h-[calc(100dvh-1.5rem)] w-full max-w-[640px] flex-col overflow-hidden rounded-lg border border-line-strong bg-surface shadow-2xl sm:max-h-[min(76vh,640px)]"
           @keydown="onDialogKeydown"
         >
@@ -309,13 +312,13 @@
               v-model="query"
               type="text"
               role="combobox"
-              aria-label="Jump to"
+              :aria-label="t('palette.input')"
               aria-autocomplete="list"
               aria-controls="gq-palette-list"
               :aria-expanded="items.length > 0"
               :aria-activedescendant="activeId || undefined"
               aria-describedby="gq-palette-help"
-              placeholder="Jump to a route or a command…"
+              :placeholder="t('palette.placeholder')"
               autocomplete="off"
               spellcheck="false"
               class="h-14 min-w-0 flex-1 bg-transparent text-[15px] text-fg placeholder:text-faint focus:outline-none"
@@ -324,22 +327,21 @@
             <button
               type="button"
               class="flex h-8 flex-none items-center justify-center rounded border border-line-strong px-2 text-subtle transition-colors hover:bg-raised hover:text-fg"
-              aria-label="Close"
+              :aria-label="t('common.close')"
               @click="close()"
             >
               <kbd class="hidden font-mono text-[11px] sm:inline">Esc</kbd>
               <X class="h-4 w-4 sm:hidden" aria-hidden="true" />
             </button>
             <p id="gq-palette-help" class="sr-only">
-              Type a day, date or time, for example "jun 21" or "12:44", or the name of a command.
-              Up and down arrows choose, Enter runs.
+              {{ t('palette.help') }}
             </p>
           </div>
 
           <div ref="list" class="min-h-0 flex-1 overflow-y-auto overscroll-contain py-2">
             <div v-if="waiting" class="px-4 py-3" data-palette-state="loading">
-              <p class="mb-2 text-sm text-muted">Loading your routes…</p>
-              <BaseProgress label="Loading your routes" class="w-32" />
+              <p class="mb-2 text-sm text-muted">{{ t('palette.loading') }}</p>
+              <BaseProgress :label="t('palette.loading')" class="w-32" />
             </div>
             <div
               v-else-if="failed"
@@ -348,15 +350,15 @@
             >
               <CircleAlert class="mt-0.5 h-4 w-4 flex-none text-danger" aria-hidden="true" />
               <div class="min-w-0 flex-1">
-                <p class="font-medium text-fg">Couldn't load your routes.</p>
+                <p class="font-medium text-fg">{{ t('palette.failed') }}</p>
                 <p class="text-muted">{{ failure }}</p>
               </div>
               <BaseButton variant="secondary" size="sm" @click="index.load({ force: true })">
-                Try again
+                {{ t('common.tryAgain') }}
               </BaseButton>
             </div>
 
-            <div id="gq-palette-list" role="listbox" aria-label="Results">
+            <div id="gq-palette-list" role="listbox" :aria-label="t('palette.results')">
               <div
                 v-for="section in result.sections"
                 :key="section.id"
@@ -405,8 +407,10 @@
                       class="hidden max-w-[10rem] truncate text-xs text-subtle sm:inline"
                       >{{ item.route.vehicleName }}</span
                     >
-                    <span v-if="isOpenRoute(item.route)" class="text-[11px] font-medium text-accent"
-                      >On show</span
+                    <span
+                      v-if="isOpenRoute(item.route)"
+                      class="text-[11px] font-medium text-accent"
+                      >{{ t('palette.onShow') }}</span
                     >
                     <span class="w-[4.5rem] flex-none text-right font-mono text-xs text-subtle">{{
                       item.route.duration
@@ -437,8 +441,8 @@
               class="px-4 py-8 text-center text-sm text-muted"
               data-palette-state="none"
             >
-              <p class="text-fg-secondary">No routes or commands match “{{ typed }}”.</p>
-              <p class="mt-1">Try a day (“jun 21”), a weekday (“saturday”) or a time (“12:44”).</p>
+              <p class="text-fg-secondary">{{ t('palette.noMatch', { query: typed }) }}</p>
+              <p class="mt-1">{{ t('palette.tryHint') }}</p>
             </div>
           </div>
 
@@ -448,10 +452,11 @@
             <span role="status" class="font-mono" data-palette-status>{{ status }}</span>
             <span class="hidden items-center gap-3 sm:flex" aria-hidden="true">
               <span
-                ><kbd class="gq-palette-kbd">↑</kbd><kbd class="gq-palette-kbd">↓</kbd> move</span
+                ><kbd class="gq-palette-kbd">↑</kbd><kbd class="gq-palette-kbd">↓</kbd>
+                {{ t('palette.keyMove') }}</span
               >
-              <span><kbd class="gq-palette-kbd">↵</kbd> open</span>
-              <span><kbd class="gq-palette-kbd">Esc</kbd> close</span>
+              <span><kbd class="gq-palette-kbd">↵</kbd> {{ t('palette.keyOpen') }}</span>
+              <span><kbd class="gq-palette-kbd">Esc</kbd> {{ t('palette.keyClose') }}</span>
             </span>
           </div>
         </div>

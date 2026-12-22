@@ -126,8 +126,8 @@
       id: 'session',
       tone: 'warning',
       timeout: 0,
-      message: `Your session ends at ${clock.format(expiry)}.`,
-      action: { label: 'Stay signed in', run: () => extendSession() },
+      message: () => t('session.endsAt', { time: clock.format(expiry) }),
+      action: { label: 'session.stay', run: () => extendSession() },
     });
   }
   // One refresh at a time: a click on "Stay signed in" is also input.
@@ -139,11 +139,12 @@
         const data = await api.refreshToken();
         useToken(data.token);
         if (quietly) return;
+        const until = tokenExpiry(data.token);
         toasts.show({
           id: 'session-extended',
           tone: 'success',
           timeout: 4000,
-          message: `You stay signed in until ${clock.format(tokenExpiry(data.token))}.`,
+          message: () => t('session.extended', { time: clock.format(until) }),
         });
       } catch (err) {
         if (err instanceof ApiError && err.status === 401) return; // expire() took over
@@ -152,13 +153,14 @@
           id: 'session',
           tone: 'danger',
           timeout: 0,
-          message: [
-            describeError(err)?.message || 'Could not extend the session.',
-            expiry && `It ends at ${clock.format(expiry)}.`,
-          ]
-            .filter(Boolean)
-            .join(' '),
-          action: { label: 'Try again', run: () => extendSession() },
+          message: () =>
+            [
+              describeError(err)?.message || t('session.notExtended'),
+              expiry && t('session.stillEndsAt', { time: clock.format(expiry) }),
+            ]
+              .filter(Boolean)
+              .join(' '),
+          action: { label: 'common.tryAgain', run: () => extendSession() },
         });
       } finally {
         extending = null;
@@ -194,11 +196,11 @@
       id: 'network',
       tone: 'warning',
       timeout: 0,
-      message: "You're offline. What's on screen stays; new data loads once you're back.",
+      message: 'network.offline',
     });
   }
   function onOnline() {
-    toasts.show({ id: 'network', tone: 'success', timeout: 4000, message: 'Back online.' });
+    toasts.show({ id: 'network', tone: 'success', timeout: 4000, message: 'network.online' });
   }
 
   onMounted(() => {

@@ -1,12 +1,14 @@
 // Summary figures of one route, worked out in the browser from the records the map already
 // loads (GET /data: { data: { "<ISO time>": { kff1006: 47.09, kd: 52, … } } }). Plain
 // functions, no Vue, so they can be tested on their own. Numbers and times are written in
-// the language on show (i18n/locale.js); the words are English until 9.2.
+// the language on show (i18n/locale.js), and so are the words.
 //
 // The server works the same figures out for the route list (backend/models/route_stats.go,
 // GET /session/stats): a change to a rule here belongs there too, with its method number
 // raised, so the list and the header keep agreeing (e2e/statscheck.mjs compares them).
 import { dateFormat, numberFormat } from '../../i18n/locale.js';
+import { t } from '../../i18n/index.js';
+import { durationParts, formatDuration } from './routeFormat.js';
 
 // Torque names its values by PID; standard OBD ones are sent without a leading zero ("kd"),
 // so the zero-padded spelling ("k0d") is read too.
@@ -192,77 +194,66 @@ const one = fixed(1);
 const whole = fixed(0);
 const two = fixed(2);
 
-// [{ value, unit }] pieces, so the number can be set large and the unit small.
-function durationParts(ms) {
-  const minutes = Math.floor(Math.max(0, ms) / 60000);
-  if (minutes < 1) return [{ value: '<1', unit: 'min' }];
-  if (minutes < 60) return [{ value: String(minutes), unit: 'min' }];
-  const hours = Math.floor(minutes / 60);
-  const rest = minutes % 60;
-  const parts = [{ value: String(hours), unit: 'h' }];
-  if (rest) parts.push({ value: String(rest), unit: 'min' });
-  return parts;
-}
-
-function minutesText(ms) {
-  return durationParts(ms)
-    .map((p) => `${p.value} ${p.unit}`)
-    .join(' ');
-}
-
-// The tiles of the route header: [{ id, label, parts: [{ value, unit }], note }].
-// A figure that cannot be worked out shows "—" and says why in its note.
+// The tiles of the route header: [{ id, label, parts: [{ value, unit }], note }], in the
+// language on show. A figure that cannot be worked out shows "—" and says why in its note.
 export function summaryTiles(stats) {
   const none = [{ value: '—', unit: '' }];
-  const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  const at = (time) => t('tile.at', { time: clock.format(time) });
+  const kmh = (value) => [{ value: whole.format(value), unit: 'km/h' }];
   return [
     {
       id: 'distance',
-      label: 'Distance',
+      label: t('tile.distance'),
       parts:
         stats.distanceKm === null ? none : [{ value: one.format(stats.distanceKm), unit: 'km' }],
-      note: stats.fixes ? plural(stats.fixes, 'GPS point') : 'no GPS data',
+      note: stats.fixes
+        ? t('tile.gpsPoints', { points: whole.format(stats.fixes) }, stats.fixes)
+        : t('tile.noGps'),
     },
     {
       id: 'duration',
-      label: 'Duration',
+      label: t('tile.duration'),
       parts: durationParts(stats.durationMs),
-      note: stats.movingMs ? `moving ${minutesText(stats.movingMs)}` : '',
+      note: stats.movingMs ? t('tile.moving', { value: formatDuration(stats.movingMs) }) : '',
     },
     {
       id: 'avg-speed',
-      label: 'Avg speed',
-      parts: stats.avgKmh === null ? none : [{ value: whole.format(stats.avgKmh), unit: 'km/h' }],
-      note: stats.movingAvgKmh === null ? '' : `moving ${whole.format(stats.movingAvgKmh)} km/h`,
+      label: t('tile.avgSpeed'),
+      parts: stats.avgKmh === null ? none : kmh(stats.avgKmh),
+      note:
+        stats.movingAvgKmh === null
+          ? ''
+          : t('tile.moving', { value: `${whole.format(stats.movingAvgKmh)} km/h` }),
     },
     {
       id: 'max-speed',
-      label: 'Max speed',
-      parts: stats.maxKmh === null ? none : [{ value: whole.format(stats.maxKmh), unit: 'km/h' }],
+      label: t('tile.maxSpeed'),
+      parts: stats.maxKmh === null ? none : kmh(stats.maxKmh),
       note:
         stats.maxKmhAt === null
-          ? 'no speed data'
-          : `at ${clock.format(stats.maxKmhAt)}${stats.speedSource === 'gps' ? ' · GPS' : ''}`,
+          ? t('tile.noSpeed')
+          : `${at(stats.maxKmhAt)}${stats.speedSource === 'gps' ? ' · GPS' : ''}`,
     },
     {
       id: 'consumption',
-      label: 'Avg consumption',
+      label: t('tile.consumption'),
       parts:
         stats.consumption === null
           ? none
           : [{ value: one.format(stats.consumption), unit: 'L/100 km' }],
       note:
         stats.fuelLitres === null
-          ? 'no fuel data'
+          ? t('tile.noFuel')
           : stats.consumption === null
-            ? 'too short to tell'
-            : `${two.format(stats.fuelLitres)} L used`,
+            ? t('tile.tooShort')
+            : t('tile.fuelUsed', { litres: two.format(stats.fuelLitres) }),
     },
     {
       id: 'max-rpm',
-      label: 'Max RPM',
-      parts: stats.maxRpm === null ? none : [{ value: whole.format(stats.maxRpm), unit: 'rpm' }],
-      note: stats.maxRpmAt === null ? 'no RPM data' : `at ${clock.format(stats.maxRpmAt)}`,
+      label: t('tile.maxRpm'),
+      parts:
+        stats.maxRpm === null ? none : [{ value: whole.format(stats.maxRpm), unit: t('unit.rpm') }],
+      note: stats.maxRpmAt === null ? t('tile.noRpm') : at(stats.maxRpmAt),
     },
   ];
 }

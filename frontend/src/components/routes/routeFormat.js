@@ -1,7 +1,9 @@
 // Grouping, labels and search for the route list. Plain functions, no Vue, so they can be
 // tested on their own. Times are shown in the browser's time zone, numbers and dates in the
-// language on show (i18n/locale.js).
+// language on show (i18n/locale.js), and so are the words (t): a list made in a computed
+// is made again when the language changes.
 import { dateFormat, numberFormat } from '../../i18n/locale.js';
+import { t } from '../../i18n/index.js';
 
 const timeFormat = dateFormat({
   hour: '2-digit',
@@ -28,9 +30,9 @@ export function dayKey(date) {
 // "Today", "Yesterday", "Sun, Jun 22", or with the year when it is not this year.
 export function dayLabel(date, now = new Date()) {
   const key = dayKey(date);
-  if (key === dayKey(now)) return 'Today';
+  if (key === dayKey(now)) return t('day.today');
   const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
-  if (key === dayKey(yesterday)) return 'Yesterday';
+  if (key === dayKey(yesterday)) return t('day.yesterday');
   return (date.getFullYear() === now.getFullYear() ? shortDay : shortDayYear).format(date);
 }
 
@@ -46,15 +48,28 @@ export function timeRange(start, end) {
   return `${from} – ${timeFormat.format(end)}${days > 0 ? ` +${days}` : ''}`;
 }
 
-// "<1 min", "34 min", "1 h 5 min", "2 h". Whole minutes elapsed, so 34 min 50 s is 34 min.
-export function formatDuration(ms) {
+// [{ value, unit }]: "<1 min", "34 min", "1 h 5 min", "2 h" ("1 óra 5 perc"). Whole minutes
+// elapsed, so 34 min 50 s is 34 min. In pieces, so a tile can set the number large.
+export function durationParts(ms) {
   const minutes = Math.floor(Math.max(0, ms) / 60000);
-  if (minutes < 1) return '<1 min';
-  if (minutes < 60) return `${minutes} min`;
+  const min = t('unit.min');
+  if (minutes < 1) return [{ value: '<1', unit: min }];
+  if (minutes < 60) return [{ value: String(minutes), unit: min }];
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
-  return rest ? `${hours} h ${rest} min` : `${hours} h`;
+  const parts = [{ value: String(hours), unit: t('unit.h') }];
+  if (rest) parts.push({ value: String(rest), unit: min });
+  return parts;
 }
+export function formatDuration(ms) {
+  return durationParts(ms)
+    .map((part) => `${part.value} ${part.unit}`)
+    .join(' ');
+}
+
+// What a search compares: without case and accents, so "jun" finds "jún." and "Jún.".
+export const foldText = (text) =>
+  String(text).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 // One display row per session, newest first, with the text a search looks in.
 export function toRoutes(sessions, now = new Date()) {
@@ -70,7 +85,9 @@ export function toRoutes(sessions, now = new Date()) {
       const label = dayLabel(start, now);
       const longDate = longDay.format(start);
       // Read out as one phrase: "Sat, Jun 21, 2025, 12:44 to 13:18, 33 min".
-      const spoken = [label, range.replace(' – ', ' to '), duration].filter(Boolean).join(', ');
+      const [from, to] = range.split(' – ');
+      const spokenRange = to ? t('route.spokenRange', { from, to }) : from;
+      const spoken = [label, spokenRange, duration].filter(Boolean).join(', ');
       return {
         id: String(session.SessionID),
         spoken,
@@ -82,7 +99,7 @@ export function toRoutes(sessions, now = new Date()) {
         duration,
         // Under a minute: usually a single upload, hardly a drive. Shown dimmed.
         short: !end || end - start < 60000,
-        searchText: [dayKey(start), label, longDate, range, duration].join(' ').toLowerCase(),
+        searchText: foldText([dayKey(start), label, longDate, range, duration].join(' ')),
       };
     })
     .sort((a, b) => b.start - a.start);
@@ -91,7 +108,7 @@ export function toRoutes(sessions, now = new Date()) {
 // The whole query as typed first, so "jun 21" means that day (and not a 13:21 start on
 // Jun 22); if nothing has it, every word on its own: "saturday 12:4", "06-21", "34 min".
 export function filterRoutes(routes, query) {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const words = foldText(query).split(/\s+/).filter(Boolean);
   if (!words.length) return routes;
   const phrase = words.join(' ');
   const exact = routes.filter((route) => route.searchText.includes(phrase));
@@ -158,8 +175,10 @@ export function routeFigures(route, stats, top) {
     stats?.avgKmh !== null && stats?.avgKmh !== undefined ? wholeNumber.format(stats.avgKmh) : '';
   return {
     distance,
-    detail: [route.duration, avg && `avg ${avg} km/h`].filter(Boolean).join(' · '),
-    spoken: [route.spoken, distance, avg && `average ${avg} km/h`].filter(Boolean).join(', '),
+    detail: [route.duration, avg && t('route.avg', { speed: avg })].filter(Boolean).join(' · '),
+    spoken: [route.spoken, distance, avg && t('route.avgSpoken', { speed: avg })]
+      .filter(Boolean)
+      .join(', '),
     sparkline: sparklinePaths(stats?.speedProfile, top),
   };
 }

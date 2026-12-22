@@ -1,6 +1,7 @@
 <script setup>
   // Title of the selected route ("Sat, Jun 21, 2025 · 12:44 – 13:18") under the vehicle name,
   // with buttons to step to the earlier or the later route.
+  import { useI18n } from 'vue-i18n';
   import { ArrowLeft, ChevronLeft, ChevronRight } from '@lucide/vue';
 
   defineProps({
@@ -12,6 +13,8 @@
   });
   // back: on a phone, return to the route list.
   const emit = defineEmits(['go', 'back']);
+  const { t } = useI18n();
+  const when = (row) => `${row.dayLabel} ${row.range}`;
 
   const stepClass =
     'inline-flex h-10 w-10 items-center justify-center rounded border border-line bg-surface text-fg-secondary transition-colors hover:bg-raised hover:text-fg disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-surface';
@@ -26,7 +29,7 @@
         @click="emit('back')"
       >
         <ArrowLeft class="h-4 w-4" aria-hidden="true" />
-        Routes
+        {{ t('route.header.back') }}
       </button>
       <p v-if="vehicleName" class="truncate text-xs text-muted">{{ vehicleName }}</p>
       <!-- On small screens the time range goes on a line of its own. -->
@@ -40,13 +43,21 @@
         }}</span>
       </h1>
     </div>
-    <nav aria-label="Routes" class="flex flex-none items-center gap-2">
+    <nav :aria-label="t('route.header.nav')" class="flex flex-none items-center gap-2">
       <button
         type="button"
         :class="stepClass"
         :disabled="!earlier"
-        :aria-label="earlier ? `Earlier route: ${earlier.spoken}` : 'Earlier route'"
-        :title="earlier ? `Earlier: ${earlier.dayLabel} ${earlier.range}` : 'No earlier route'"
+        :aria-label="
+          earlier
+            ? t('route.header.earlierSpoken', { route: earlier.spoken })
+            : t('route.header.earlier')
+        "
+        :title="
+          earlier
+            ? t('route.header.earlierTitle', { route: when(earlier) })
+            : t('route.header.noEarlier')
+        "
         @click="emit('go', earlier)"
       >
         <ChevronLeft class="h-[18px] w-[18px]" aria-hidden="true" />
@@ -55,8 +66,12 @@
         type="button"
         :class="stepClass"
         :disabled="!later"
-        :aria-label="later ? `Later route: ${later.spoken}` : 'Later route'"
-        :title="later ? `Later: ${later.dayLabel} ${later.range}` : 'No later route'"
+        :aria-label="
+          later ? t('route.header.laterSpoken', { route: later.spoken }) : t('route.header.later')
+        "
+        :title="
+          later ? t('route.header.laterTitle', { route: when(later) }) : t('route.header.noLater')
+        "
         @click="emit('go', later)"
       >
         <ChevronRight class="h-[18px] w-[18px]" aria-hidden="true" />

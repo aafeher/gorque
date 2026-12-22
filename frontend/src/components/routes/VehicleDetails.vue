@@ -2,6 +2,7 @@
   // The vehicle profile from Torque Pro, labelled and grouped (engine, fuel, corrections,
   // uploads), folded away under the route. It moves to the vehicles page later.
   import { computed } from 'vue';
+  import { useI18n } from 'vue-i18n';
   import { Car, ChevronDown } from '@lucide/vue';
   import { displacementText, fuelTypeName, formatDayTime, vehicleGroups } from './vehicleProfile';
 
@@ -9,6 +10,7 @@
     device: { type: Object, required: true },
   });
 
+  const { t } = useI18n();
   const groups = computed(() => vehicleGroups(props.device));
   // "1.8 L petrol · last upload Dec 20, 2026, 16:02" next to the title.
   const summary = computed(() => {
@@ -17,7 +19,7 @@
     const last = new Date(props.device.LastSeen);
     const upload =
       !Number.isNaN(last.getTime()) && last.getFullYear() > 2000
-        ? `last upload ${formatDayTime(last)}`
+        ? t('vehicle.lastUpload', { time: formatDayTime(last) })
         : '';
     return [engine, upload].filter(Boolean).join(' · ');
   });
@@ -29,7 +31,9 @@
       class="flex min-h-[52px] cursor-pointer list-none items-center gap-3 rounded-lg px-4 py-2 hover:bg-raised [&::-webkit-details-marker]:hidden"
     >
       <Car class="h-[18px] w-[18px] flex-none text-muted" aria-hidden="true" />
-      <span class="whitespace-nowrap text-[15px] font-semibold text-fg">Vehicle details</span>
+      <span class="whitespace-nowrap text-[15px] font-semibold text-fg">{{
+        t('vehicle.details')
+      }}</span>
       <span class="hidden min-w-0 truncate text-xs text-muted sm:inline">{{ summary }}</span>
       <ChevronDown
         class="ml-auto h-4 w-4 flex-none text-muted transition-transform group-open:rotate-180"
@@ -68,7 +72,7 @@
               <dd
                 class="text-right font-mono text-sm tabular-nums"
                 :class="[
-                  field.value === 'Not set' || field.value === '—' ? 'text-subtle' : 'text-fg',
+                  field.unset ? 'text-subtle' : 'text-fg',
                   field.mono ? 'min-w-0 break-all text-xs' : 'whitespace-nowrap',
                 ]"
               >
@@ -79,8 +83,7 @@
         </section>
       </div>
       <p class="mt-3 text-xs text-muted">
-        From the vehicle profile in Torque Pro; it updates with every upload. Change it in Torque
-        under Vehicle profiles.
+        {{ t('vehicle.source') }}
       </p>
     </div>
   </details>

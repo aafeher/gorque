@@ -5,10 +5,11 @@
   // the route before. With autoSelect (wide screens) the newest route opens when none is
   // named; on a phone the list comes first.
   import { computed, onMounted, ref, watch } from 'vue';
+  import { useI18n } from 'vue-i18n';
   import { useRoute, useRouter } from 'vue-router';
   import { Car, CircleAlert, Route as RouteIcon } from '@lucide/vue';
   import { api } from '@/api/client';
-  import { describeError } from '@/api/errors';
+  import { errorText } from '@/api/errors';
   import { useToastStore } from '@/stores/toastStore';
   import { useRouteIndexStore } from '@/stores/routeIndexStore';
   import BaseButton from '../ui/BaseButton.vue';
@@ -27,26 +28,22 @@
     'routes-changed',
     'stats-changed',
   ]);
+  const { t } = useI18n();
   const route = useRoute();
   const router = useRouter();
   const toasts = useToastStore();
   // What is loaded here, the command palette lists too.
   const index = useRouteIndexStore();
-  // In words, with the server's own when it gave any.
-  const say = (err) => {
-    const text = describeError(err);
-    if (!text) return '';
-    return text.detail ? `${text.message} (Server: ${text.detail})` : text.message;
-  };
 
   const vehicles = ref([]);
   const vehiclesState = ref('loading'); // loading | ready | error
-  const vehiclesError = ref('');
+  // The failed request; put into words where it shows (errorText), in the language on show.
+  const vehiclesError = ref(null);
   const vehicleId = ref(null);
 
   const sessions = ref([]);
   const routesState = ref('idle'); // idle | loading | ready | error
-  const routesError = ref('');
+  const routesError = ref(null);
   const routeId = ref(null);
 
   // The routes' figures for the list rows (8.2); the list works without them.
@@ -77,16 +74,18 @@
       const first = wanted || vehicles.value[0];
       // A link to a vehicle that isn't (any more) in this account: say so, show the first.
       if (route.query.vehicle && !wanted) {
+        const name = first?.ProfileName;
         toasts.show({
           id: 'link',
-          message: first
-            ? `That vehicle isn't in your account. Showing ${first.ProfileName || 'your first vehicle'}.`
-            : "That vehicle isn't in your account.",
+          message: () =>
+            first
+              ? t('route.vehicleMissingShowing', { name: name || t('route.firstVehicle') })
+              : t('route.vehicleMissing'),
         });
       }
       if (first) selectVehicle(first, { keepRoute: !!wanted });
     } catch (err) {
-      vehiclesError.value = say(err);
+      vehiclesError.value = err;
       vehiclesState.value = 'error';
     }
   }
@@ -119,13 +118,13 @@
       const pick = match || (props.autoSelect ? routes.value[0] : null);
       // A link to a route that isn't (any more) there: say so.
       if (wantedRoute && !match) {
-        toasts.show({ id: 'link', message: "That route wasn't found. It may have been deleted." });
+        toasts.show({ id: 'link', message: 'route.routeMissing' });
       }
       if (pick) selectRoute(pick);
       else if (wantedRoute) setQuery({ route: null });
     } catch (err) {
       if (vehicleId.value !== id) return;
-      routesError.value = say(err);
+      routesError.value = err;
       routesState.value = 'error';
     }
   }
@@ -187,30 +186,32 @@
 </script>
 
 <template>
-  <section aria-label="Vehicle and routes" class="flex min-h-0 flex-col gap-3">
+  <section :aria-label="t('route.picker')" class="flex min-h-0 flex-col gap-3">
     <!-- Vehicle -->
     <BaseSkeleton v-if="vehiclesState === 'loading'" class="h-[58px]" />
     <BaseEmptyState
       v-else-if="vehiclesState === 'error'"
       :icon="CircleAlert"
       tone="danger"
-      title="Could not load your vehicles"
-      :description="vehiclesError"
+      :title="t('route.vehiclesFailed')"
+      :description="errorText(vehiclesError)"
     >
-      <BaseButton variant="secondary" size="sm" @click="loadVehicles">Try again</BaseButton>
+      <BaseButton variant="secondary" size="sm" @click="loadVehicles">{{
+        t('common.tryAgain')
+      }}</BaseButton>
     </BaseEmptyState>
     <BaseEmptyState
       v-else-if="!vehicles.length"
       :icon="Car"
-      title="No vehicle yet"
-      description="A vehicle appears here after its first upload from Torque."
+      :title="t('route.noVehicle')"
+      :description="t('route.noVehicleText')"
     />
     <template v-else>
       <VehiclePicker :vehicles="vehicles" :selected-id="vehicleId" @select="selectVehicle" />
 
       <!-- Routes -->
       <div v-if="routesState === 'loading'" class="space-y-2" aria-busy="true">
-        <span class="sr-only">Loading routes…</span>
+        <span class="sr-only">{{ t('route.loading') }}</span>
         <BaseSkeleton class="h-10" />
         <BaseSkeleton class="mt-4 h-3 w-24" />
         <BaseSkeleton v-for="n in 5" :key="n" class="h-9" />
@@ -219,18 +220,18 @@
         v-else-if="routesState === 'error'"
         :icon="CircleAlert"
         tone="danger"
-        title="Could not load the routes"
-        :description="routesError"
+        :title="t('route.routesFailed')"
+        :description="errorText(routesError)"
       >
         <BaseButton variant="secondary" size="sm" @click="loadRoutes(vehicleId)">
-          Try again
+          {{ t('common.tryAgain') }}
         </BaseButton>
       </BaseEmptyState>
       <BaseEmptyState
         v-else-if="routesState === 'ready' && !routes.length"
         :icon="RouteIcon"
-        title="No routes yet"
-        description="Routes of this vehicle appear here after an upload from Torque."
+        :title="t('route.noRoutes')"
+        :description="t('route.noRoutesText')"
       />
       <RouteList
         v-else-if="routesState === 'ready'"

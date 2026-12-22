@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { api } from '@/api/client';
 import { toRoutes } from '@/components/routes/routeFormat';
 
@@ -25,7 +25,11 @@ function readRecent() {
 
 export const useRouteIndexStore = defineStore('routeIndex', () => {
   const vehicles = ref(null); // null: not loaded yet
-  const routesOf = ref({}); // vehicle id -> rows of toRoutes()
+  const sessionsOf = ref({}); // vehicle id -> its sessions, as the server sent them
+  // vehicle id -> rows of toRoutes(); made again when the language changes (their words).
+  const routesOf = computed(() =>
+    Object.fromEntries(Object.entries(sessionsOf.value).map(([id, list]) => [id, toRoutes(list)]))
+  );
   const state = ref('idle'); // idle | loading | ready | error
   const error = ref(null);
   // The vehicle the dashboard shows (or showed last).
@@ -42,7 +46,7 @@ export const useRouteIndexStore = defineStore('routeIndex', () => {
     at.vehicles = Date.now();
   }
   function putRoutes(vehicleId, sessions) {
-    routesOf.value = { ...routesOf.value, [vehicleId]: toRoutes(sessions) };
+    sessionsOf.value = { ...sessionsOf.value, [vehicleId]: sessions };
     at.routes[vehicleId] = Date.now();
   }
   function setCurrentVehicle(id) {
@@ -94,7 +98,7 @@ export const useRouteIndexStore = defineStore('routeIndex', () => {
 
   function reset() {
     vehicles.value = null;
-    routesOf.value = {};
+    sessionsOf.value = {};
     state.value = 'idle';
     error.value = null;
     currentVehicle.value = null;

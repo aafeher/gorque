@@ -1,9 +1,10 @@
 <script setup>
   import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue';
+  import { useI18n } from 'vue-i18n';
   import { LoaderCircle, Map as MapIcon, MapPinOff } from '@lucide/vue';
   import { useMapStore } from '@/stores/mapStore';
   import { useTheme } from '@/composables/useTheme';
-  import { dateFormat } from '@/i18n/locale';
+  import { dateFormat, locale } from '@/i18n/locale';
   import {
     DIMMED,
     RANGE,
@@ -35,6 +36,7 @@
     },
   });
 
+  const { t } = useI18n();
   const mapStore = useMapStore();
   const { isDark } = useTheme();
   const cursor = useCursorStore();
@@ -75,16 +77,10 @@
   const mapState = computed(
     () =>
       ({
-        error: { title: 'Map not loaded', description: 'It appears once the route loads.' },
-        empty: { title: 'No readings in this route', description: 'Torque sent it empty.' },
-        'no-gps': {
-          title: 'No GPS positions in this route',
-          description: 'Torque sent readings, but not one location.',
-        },
-        unsupported: {
-          title: "Can't show the map",
-          description: "This browser can't draw maps: WebGL is off or not supported.",
-        },
+        error: { title: t('map.notLoaded'), description: t('map.notLoadedText') },
+        empty: { title: t('map.empty'), description: t('map.emptyText') },
+        'no-gps': { title: t('map.noGps'), description: t('map.noGpsText') },
+        unsupported: { title: t('map.unsupported'), description: t('map.unsupportedText') },
       })[status.value] || { title: '', description: '' }
   );
 
@@ -188,6 +184,8 @@
         // Without "compact": one line on wide maps; on maps up to 640 px an "i" that starts
         // open and folds at the first drag.
         attributionControl: {},
+        // MapLibre's own words: the attribution button (labelled again on a language switch).
+        locale: { 'AttributionControl.ToggleAttribution': t('map.attribution') },
       });
     } catch {
       // No WebGL (switched off, or an old device): the map can't draw; the rest of the
@@ -424,19 +422,36 @@
     const { points } = shown;
     if (!points.length) return;
 
-    const mark = (kind, label, at, point) => {
+    const mark = (kind, at, point) => {
       const element = document.createElement('div');
       element.className = `gq-marker gq-marker-${kind}`;
       element.dataset.marker = kind;
       element.setAttribute('role', 'img');
-      const text = at ? `${label}, ${clock.format(at)}` : label;
-      element.setAttribute('aria-label', text);
-      element.title = text;
+      markerTimes.set(element, at);
+      labelMarker(element);
       markers.push(new maplibregl.Marker({ element }).setLngLat(point).addTo(mapInstance.value));
     };
-    if (points.length > 1) mark('end', 'End', shown.endAt, points[points.length - 1]);
-    mark('start', 'Start', shown.startAt, points[0]);
+    if (points.length > 1) mark('end', shown.endAt, points[points.length - 1]);
+    mark('start', shown.startAt, points[0]);
   }
+  // "Start, 12:44": the marker's name and tooltip, in the language on show.
+  const markerTimes = new WeakMap();
+  function labelMarker(element) {
+    const at = markerTimes.get(element);
+    const label = t(`map.${element.dataset.marker}`);
+    const text = at ? `${label}, ${clock.format(at)}` : label;
+    element.setAttribute('aria-label', text);
+    element.title = text;
+  }
+  // Drawn by hand, so labelled again by hand when the language changes.
+  watch(locale, () => {
+    markers.forEach((marker) => labelMarker(marker.getElement()));
+    const button = root.value?.querySelector('.maplibregl-ctrl-attrib-button');
+    if (button) {
+      button.title = t('map.attribution');
+      button.setAttribute('aria-label', t('map.attribution'));
+    }
+  });
 
   // The whole route in view, clear of the buttons and the legend.
   function fitRoute(animate = true) {
@@ -479,7 +494,7 @@
       data-map-state="loading"
     >
       <LoaderCircle class="h-3.5 w-3.5 animate-spin text-accent" aria-hidden="true" />
-      Loading route…
+      {{ t('map.loading') }}
     </p>
 
     <BaseEmptyState

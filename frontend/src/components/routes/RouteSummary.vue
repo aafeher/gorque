@@ -4,6 +4,7 @@
   // value (8.3): bars of the route and the drives before it, and their average, from the
   // route figures the list has (GET /session/stats).
   import { computed, watch } from 'vue';
+  import { useI18n } from 'vue-i18n';
   import { useMapStore } from '@/stores/mapStore';
   import BaseSkeleton from '../ui/BaseSkeleton.vue';
   import { summarizeRoute, summaryTiles } from './routeStats';
@@ -19,6 +20,7 @@
     stats: { type: Object, default: null },
   });
 
+  const { t } = useI18n();
   const mapStore = useMapStore();
 
   watch(
@@ -38,18 +40,19 @@
     ready.value ? summaryTiles(summarizeRoute(mapStore.dataMap.data, props.session)) : null
   );
   const context = computed(() => tileContext(props.routes, props.stats, props.sessionId));
+  // [tile id, label key], as the tiles come.
   const placeholders = [
-    ['distance', 'Distance'],
-    ['duration', 'Duration'],
-    ['avg-speed', 'Avg speed'],
-    ['max-speed', 'Max speed'],
-    ['consumption', 'Avg consumption'],
-    ['max-rpm', 'Max RPM'],
+    ['distance', 'tile.distance'],
+    ['duration', 'tile.duration'],
+    ['avg-speed', 'tile.avgSpeed'],
+    ['max-speed', 'tile.maxSpeed'],
+    ['consumption', 'tile.consumption'],
+    ['max-rpm', 'tile.maxRpm'],
   ];
 </script>
 
 <template>
-  <section class="route-summary" aria-label="Route summary" :aria-busy="!tiles && !failed">
+  <section class="route-summary" :aria-label="t('tile.summary')" :aria-busy="!tiles && !failed">
     <dl class="grid gap-3">
       <template v-if="tiles">
         <div
@@ -101,7 +104,7 @@
           :key="id"
           class="min-w-0 rounded-lg border border-line bg-surface px-3.5 py-3 shadow-sm"
         >
-          <dt class="truncate text-xs text-muted">{{ label }}</dt>
+          <dt class="truncate text-xs text-muted">{{ t(label) }}</dt>
           <dd class="mt-1.5 h-[30px]">
             <span v-if="failed" class="font-mono text-2xl font-semibold leading-tight text-subtle">
               —
@@ -118,7 +121,7 @@
       </template>
     </dl>
     <!-- A failed load: the dashes say "no figures"; the page says why (RouteLoadError). -->
-    <span v-if="!tiles && !failed" class="sr-only">Loading the route summary…</span>
+    <span v-if="!tiles && !failed" class="sr-only">{{ t('tile.loading') }}</span>
   </section>
 </template>
 

@@ -2,6 +2,7 @@
 // share the app's colours and type and follow a theme change, and in the language on show
 // (i18n/locale.js), so they follow a language change too.
 import { dateFormat, locale, numberFormat } from '../../i18n/locale.js';
+import { t } from '../../i18n/index.js';
 
 // Series colours, in this fixed order: slot n is the chart's nth metric. The order was
 // checked for colour-blind separation of neighbours in both themes; a metric past the
@@ -82,18 +83,18 @@ export function readingsByTime(series) {
 
 // ApexCharts' own words for dates, made from the browser's Intl: its hu.json starts the week
 // on Monday where ApexCharts counts from Sunday, and spells some months its own way. The
-// toolbar's titles stay English until 9.2.
+// toolbar's titles are ours (chart.toolbar.*).
 const TOOLBAR = {
-  exportToSVG: 'Download SVG',
-  exportToPNG: 'Download PNG',
-  exportToCSV: 'Download CSV',
-  menu: 'Menu',
-  selection: 'Selection',
-  selectionZoom: 'Selection Zoom',
-  zoomIn: 'Zoom In',
-  zoomOut: 'Zoom Out',
-  pan: 'Panning',
-  reset: 'Reset Zoom',
+  exportToSVG: 'svg',
+  exportToPNG: 'png',
+  exportToCSV: 'csv',
+  menu: 'menu',
+  selection: 'selection',
+  selectionZoom: 'selectionZoom',
+  zoomIn: 'zoomIn',
+  zoomOut: 'zoomOut',
+  pan: 'pan',
+  reset: 'reset',
 };
 const monthLong = dateFormat({ month: 'long' });
 const monthShort = dateFormat({ month: 'short' });
@@ -111,7 +112,9 @@ function apexLocale(code) {
       shortMonths: months.map((d) => monthShort.format(d)),
       days: days.map((d) => dayLong.format(d)),
       shortDays: days.map((d) => dayShort.format(d)),
-      toolbar: TOOLBAR,
+      toolbar: Object.fromEntries(
+        Object.entries(TOOLBAR).map(([name, key]) => [name, t(`chart.toolbar.${key}`)])
+      ),
     },
   });
 }
@@ -155,7 +158,10 @@ export function chartOptions({ chart, palette, isDark }) {
           reset: true,
         },
         export: {
-          csv: { headerCategory: 'Time', dateFormatter: (ms) => new Date(ms).toISOString() },
+          csv: {
+            headerCategory: t('chart.csvTime'),
+            dateFormatter: (ms) => new Date(ms).toISOString(),
+          },
         },
       },
       zoom: {
