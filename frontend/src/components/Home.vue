@@ -3,7 +3,8 @@
   // route's header, summary tiles, map and charts one under the other, and the vehicle's
   // details. On a phone the list and the route are two screens: picking a route opens it,
   // "Routes" goes back to the list.
-  import { computed, ref } from 'vue';
+  import { computed, ref, watch } from 'vue';
+  import { setPageTitle } from '@/composables/usePageTitle';
   import { useMapStore } from '@/stores/mapStore';
   import { useChartStore } from '@/stores/chartStore';
   import { useRoute, useRouter } from 'vue-router';
@@ -68,6 +69,11 @@
 
   // Where the page scrolls on the way between list and route: the router's scrollBehavior.
 
+  // The tab's title names the route on show (7.3).
+  watch(currentItem, (item) => setPageTitle(item ? `${item.dayLabel}, ${item.range}` : 'Routes'), {
+    immediate: true,
+  });
+
   // The route's records: one download for the tiles, the map and the charts. While it runs,
   // a thin bar along the top; when it fails, one note with "Try again" (7.1).
   const mapStore = useMapStore();
@@ -105,7 +111,8 @@
     />
     <!-- Vehicle and routes: a full-height column on wide screens, the first screen on a phone -->
     <div
-      class="flex-col p-4 max-lg:gq-enter lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-[300px] lg:flex-none lg:border-r lg:border-line lg:bg-rail"
+      data-skip-target
+      class="flex-col p-4 focus:outline-none max-lg:gq-enter lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-[300px] lg:flex-none lg:border-r lg:border-line lg:bg-rail"
       :class="currentItem ? 'hidden' : 'flex'"
     >
       <RoutePicker
@@ -118,7 +125,11 @@
     </div>
 
     <!-- On a phone list and route take turns; each fades in when it comes (7.2). -->
-    <main class="min-w-0 flex-1 max-lg:gq-enter lg:block" :class="currentItem ? 'block' : 'hidden'">
+    <main
+      id="main"
+      class="min-w-0 flex-1 focus:outline-none max-lg:gq-enter lg:block"
+      :class="currentItem ? 'block' : 'hidden'"
+    >
       <div class="mx-auto max-w-[1600px] space-y-4 px-4 pb-8 pt-3 sm:px-6 lg:pt-5">
         <template v-if="currentItem">
           <RouteHeader

@@ -85,7 +85,7 @@
       </div>
     </section>
 
-    <main class="flex flex-1 flex-col px-6 py-8 lg:px-10">
+    <main id="main" class="flex flex-1 flex-col px-6 py-8 focus:outline-none lg:px-10">
       <div class="flex flex-1 justify-center lg:items-center lg:py-10">
         <div class="w-full max-w-[380px]">
           <slot />

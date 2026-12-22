@@ -5,11 +5,21 @@ import Home from '../components/Home.vue';
 import Profile from '../components/Profile.vue';
 import NotFound from '../components/NotFound.vue';
 import { authToken } from '@/api/client';
+import { setPageTitle } from '@/composables/usePageTitle';
 
 const routes = [
   // layout 'auth': full-screen pages without the app's bars.
-  { path: '/login', component: Login, meta: { requiresGuest: true, layout: 'auth' } },
-  { path: '/register', component: Register, meta: { requiresGuest: true, layout: 'auth' } },
+  // title: the tab's title; the dashboard sets its own (the route on show).
+  {
+    path: '/login',
+    component: Login,
+    meta: { requiresGuest: true, layout: 'auth', title: 'Sign in' },
+  },
+  {
+    path: '/register',
+    component: Register,
+    meta: { requiresGuest: true, layout: 'auth', title: 'Create account' },
+  },
   {
     path: '/',
     name: 'home',
@@ -20,7 +30,7 @@ const routes = [
     path: '/profile',
     name: 'profile',
     component: Profile,
-    meta: { requiresAuth: true },
+    meta: { requiresAuth: true, title: 'Profile' },
   },
 ];
 
@@ -29,7 +39,12 @@ if (import.meta.env.DEV) {
   routes.push({ path: '/dev/ui', component: () => import('../components/dev/UiGallery.vue') });
 }
 // Last: any other address.
-routes.push({ path: '/:pathMatch(.*)*', name: 'not-found', component: NotFound });
+routes.push({
+  path: '/:pathMatch(.*)*',
+  name: 'not-found',
+  component: NotFound,
+  meta: { title: 'Page not found' },
+});
 
 const router = createRouter({
   history: createWebHistory(),
@@ -59,6 +74,10 @@ router.beforeEach((to, from, next) => {
   } else {
     next();
   }
+});
+
+router.afterEach((to) => {
+  if (to.meta.title) setPageTitle(to.meta.title);
 });
 
 export default router;

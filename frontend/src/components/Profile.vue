@@ -93,7 +93,7 @@
 </script>
 
 <template>
-  <div class="p-4 max-w-5xl mx-auto">
+  <main id="main" class="p-4 max-w-5xl mx-auto focus:outline-none">
     <h1 class="text-xl font-bold mb-4 text-fg">Profile</h1>
     <div v-if="loading" class="text-muted">Loading...</div>
     <div v-else-if="error" class="text-danger">{{ error }}</div>
@@ -203,7 +203,7 @@
         </div>
       </div>
     </div>
-  </div>
+  </main>
 </template>
 
 <style scoped></style>

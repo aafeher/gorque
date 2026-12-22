@@ -14,10 +14,11 @@
 </script>
 
 <template>
-  <main class="flex items-center justify-center p-6">
+  <main id="main" class="flex items-center justify-center p-6 focus:outline-none">
     <BaseEmptyState
       :icon="Compass"
       title="Page not found"
+      title-tag="h1"
       :description="`There's no page at ${route.path}.`"
       class="py-24"
     >

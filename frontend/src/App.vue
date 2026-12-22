@@ -14,6 +14,21 @@
   import AppTopBar from './components/shell/AppTopBar.vue';
   import ToastHost from './components/ui/ToastHost.vue';
 
+  // "Skip to content" (7.3): past the rail or the top bar to the page itself, the route on a
+  // wide screen; on a phone's list screen, the list. Focus only for the jump: a click
+  // inside the area afterwards doesn't move it there again.
+  function skipToContent() {
+    const visible = (el) => el && el.getClientRects().length > 0;
+    const target = [
+      document.getElementById('main'),
+      document.querySelector('[data-skip-target]'),
+    ].find(visible);
+    if (!target) return;
+    target.setAttribute('tabindex', '-1');
+    target.addEventListener('blur', () => target.removeAttribute('tabindex'), { once: true });
+    target.focus();
+  }
+
   // One icon set for the whole app; thin strokes as in the mockups.
   setLucideProps({ strokeWidth: 1.8 });
 
@@ -223,6 +238,12 @@
   <!-- inert behind the palette: neither the pointer nor the keyboard nor a screen reader
        reaches the page while it is open -->
   <div class="flex min-h-screen bg-canvas text-fg" :inert="paletteOpen || null">
+    <a
+      href="#main"
+      class="sr-only z-[100] rounded border border-line-strong bg-surface px-3 py-2 text-sm font-medium text-fg shadow-lg focus:not-sr-only focus:fixed focus:left-3 focus:top-3"
+      @click.prevent="skipToContent"
+      >Skip to content</a
+    >
     <AppRail v-if="token && !bare" :user="user" class="hidden md:flex" @logout="logout" />
     <div class="flex min-w-0 flex-1 flex-col">
       <AppTopBar

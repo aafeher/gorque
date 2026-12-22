@@ -113,7 +113,7 @@
         aria-label="Search routes"
         aria-describedby="route-search-help"
         placeholder="Search routes"
-        class="block h-10 w-full appearance-none rounded border border-line bg-surface pl-9 pr-9 text-sm text-fg placeholder:text-faint focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent [&::-webkit-search-cancel-button]:hidden"
+        class="block h-10 w-full appearance-none rounded border border-line-control bg-surface pl-9 pr-9 text-sm text-fg placeholder:text-faint focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent [&::-webkit-search-cancel-button]:hidden"
         @keydown="onSearchKeydown"
       />
       <kbd

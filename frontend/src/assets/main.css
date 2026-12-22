@@ -65,3 +65,25 @@
     transition: none;
   }
 }
+
+/* Reduced motion, everywhere (7.3): no transitions, no running animations (a spinner
+   stands still; the text next to it says what is going on), no smooth scrolling. The map
+   jumps instead of flying by itself (MapLibre reads the same setting). */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* On a phone the tab bar stays at the bottom: what gets the focus scrolls clear of it. */
+@media (max-width: 767.98px) {
+  html {
+    scroll-padding-bottom: 5rem;
+  }
+}

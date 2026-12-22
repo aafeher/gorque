@@ -21,14 +21,14 @@
   /* Lines */
   --color-line: 221 226 232; /* #DDE2E8 card and divider borders */
   --color-line-strong: 207 214 222; /* #CFD6DE */
-  --color-line-control: 184 193 204; /* #B8C1CC input borders */
+  --color-line-control: 136 143 151; /* #888F97 input borders: 3:1 on the field (7.3) */
 
   /* Text */
   --color-fg: 15 23 42; /* #0F172A primary text */
   --color-fg-secondary: 51 65 85; /* #334155 */
   --color-muted: 71 85 105; /* #475569 */
   --color-subtle: 91 102 117; /* #5B6675 captions, ids */
-  --color-faint: 122 133 148; /* #7A8594 placeholders, disabled */
+  --color-faint: 104 114 127; /* #68727F placeholders, hidden metrics: 4.5:1 on cards (7.3) */
 
   /* Accent */
   --color-accent: 15 118 110; /* #0F766E */
@@ -36,9 +36,10 @@
   --color-accent-fg: 255 255 255; /* text on accent */
 
   /* Status */
-  --color-danger: 220 38 38; /* #DC2626 */
-  --color-warning: 180 83 9; /* #B45309 */
-  --color-success: 21 128 61; /* #15803D */
+  /* 4.5:1 also on raised tiles (7.3) */
+  --color-danger: 204 35 35; /* #CC2323 */
+  --color-warning: 171 79 9; /* #AB4F09 */
+  --color-success: 20 121 58; /* #14793A */
 
   /* Data series */
   --color-speed-1: 30 111 140; /* #1E6F8C  0–30 km/h */
@@ -105,13 +106,13 @@
 
   --color-line: 34 40 49; /* #222831 */
   --color-line-strong: 42 49 59; /* #2A313B */
-  --color-line-control: 58 66 77; /* #3A424D */
+  --color-line-control: 95 102 111; /* #5F666F input borders: 3:1 on the field (7.3) */
 
   --color-fg: 231 235 240; /* #E7EBF0 */
   --color-fg-secondary: 198 205 214; /* #C6CDD6 */
   --color-muted: 169 178 190; /* #A9B2BE */
   --color-subtle: 140 150 164; /* #8C96A4 */
-  --color-faint: 107 118 133; /* #6B7685 */
+  --color-faint: 121 131 145; /* #798391: 4.5:1 on cards and tiles (7.3) */
 
   --color-accent: 45 212 191; /* #2DD4BF */
   --color-accent-hover: 94 234 212; /* #5EEAD4 */

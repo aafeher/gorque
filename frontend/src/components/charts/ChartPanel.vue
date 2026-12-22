@@ -328,7 +328,7 @@
         <li v-for="(s, i) in chart.series" :key="s.key">
           <button
             type="button"
-            class="inline-flex items-center gap-1.5 rounded-sm px-1.5 py-0.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:cursor-default"
+            class="inline-flex min-h-[24px] items-center gap-1.5 rounded-sm px-1.5 py-1 text-xs transition-colors disabled:cursor-default"
             :class="
               !s.data.length
                 ? 'text-faint'
@@ -367,7 +367,7 @@
     </header>
     <div
       ref="area"
-      class="relative mt-2 h-[240px] rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 sm:h-[280px]"
+      class="relative mt-2 h-[240px] rounded-sm sm:h-[280px]"
       role="slider"
       tabindex="0"
       :aria-label="label"
@@ -472,6 +472,32 @@
   /* ApexCharts' own toolbar and menu, in the theme's colours. */
   .gq-chart .apexcharts-toolbar {
     padding: 0;
+  }
+  /* Pointer targets of 24 px (7.3); the icons keep the size they had. */
+  .gq-chart .apexcharts-toolbar > div {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    margin: 0;
+    left: 0;
+    transform: none;
+  }
+  .gq-chart .apexcharts-toolbar .apexcharts-zoomin-icon svg,
+  .gq-chart .apexcharts-toolbar .apexcharts-zoomout-icon svg {
+    width: 14px;
+    height: 14px;
+  }
+  .gq-chart .apexcharts-toolbar .apexcharts-zoom-icon svg,
+  .gq-chart .apexcharts-toolbar .apexcharts-reset-icon svg,
+  .gq-chart .apexcharts-toolbar .apexcharts-menu-icon svg {
+    width: 17px;
+    height: 17px;
+  }
+  .gq-chart .apexcharts-toolbar .apexcharts-pan-icon svg {
+    width: 15px;
+    height: 15px;
   }
   .gq-chart .apexcharts-toolbar svg,
   .gq-chart .apexcharts-theme-dark .apexcharts-toolbar svg {
