@@ -77,16 +77,21 @@
 <template>
   <div ref="root" class="relative">
     <slot name="trigger" :attrs="triggerAttrs" :open="open" />
-    <div
-      v-if="open"
-      ref="panel"
-      role="menu"
-      :aria-label="label"
-      class="absolute z-50 rounded-lg border border-line bg-surface py-1 shadow-lg"
-      :class="[placement === 'right' ? 'bottom-0 left-full' : 'right-0 top-full mt-2', panelClass]"
-      @keydown="onKeydown"
-    >
-      <slot :close="close" />
-    </div>
+    <Transition name="gq-menu">
+      <div
+        v-if="open"
+        ref="panel"
+        role="menu"
+        :aria-label="label"
+        class="absolute z-50 rounded-lg border border-line bg-surface py-1 shadow-lg"
+        :class="[
+          placement === 'right' ? 'bottom-0 left-full' : 'right-0 top-full mt-2',
+          panelClass,
+        ]"
+        @keydown="onKeydown"
+      >
+        <slot :close="close" />
+      </div>
+    </Transition>
   </div>
 </template>

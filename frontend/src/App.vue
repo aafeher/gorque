@@ -4,9 +4,12 @@
   import { setLucideProps } from '@lucide/vue';
   import { ApiError, api, authToken, onSessionExpired } from '@/api/client';
   import { describeError } from '@/api/errors';
-  import { sessionTimers, tokenExpiry } from '@/api/session';
+  import { WARN_BEFORE_MS, isActive, sessionTimers, tokenExpiry } from '@/api/session';
   import { useToastStore } from '@/stores/toastStore';
+  import { useRouteIndexStore } from '@/stores/routeIndexStore';
+  import { useCommandPalette } from '@/composables/useCommandPalette';
   import AppRail from './components/shell/AppRail.vue';
+  import CommandPalette from './components/shell/CommandPalette.vue';
   import AppTabBar from './components/shell/AppTabBar.vue';
   import AppTopBar from './components/shell/AppTopBar.vue';
   import ToastHost from './components/ui/ToastHost.vue';
@@ -35,12 +38,19 @@
     loadUser();
   }
 
+  // The vehicles and routes of the account (the palette's), not for the next one.
+  const routeIndex = useRouteIndexStore();
+  const { open: paletteOpen, hide: hidePalette } = useCommandPalette();
+
   function signOut() {
     clearTimers();
+    warned = false;
     toasts.dismiss('session');
+    hidePalette();
     authToken.clear();
     token.value = null;
     user.value = null;
+    routeIndex.reset();
   }
 
   function logout() {
@@ -58,7 +68,8 @@
   }
   onSessionExpired(expire);
 
-  // A few minutes before the token runs out, an offer to stay signed in; at the end, out.
+  // A few minutes before the token runs out: if the app is in use, a new token without a
+  // word; if not, an offer to stay signed in, which any input then takes up. At the end, out.
   const toasts = useToastStore();
   const clock = new Intl.DateTimeFormat('en-GB', {
     hour: '2-digit',
@@ -67,12 +78,20 @@
   });
   let warnTimer = 0;
   let endTimer = 0;
+  // The last input on the page (epoch ms; 0: none since it opened), and whether the
+  // warning is out.
+  let lastInput = 0;
+  let warned = false;
+  // When the session was last extended without a word: not again within the warning time,
+  // so a server that hands out short tokens can't make it ask over and over.
+  let quietAt = 0;
   function clearTimers() {
     clearTimeout(warnTimer);
     clearTimeout(endTimer);
   }
   function scheduleSession() {
     clearTimers();
+    warned = false;
     toasts.dismiss('session');
     const timers = token.value ? sessionTimers(tokenExpiry(token.value)) : null;
     if (!timers) return;
@@ -83,35 +102,63 @@
   function warnSession() {
     const expiry = tokenExpiry(token.value);
     if (!expiry) return;
+    if (isActive(lastInput) && Date.now() - quietAt > WARN_BEFORE_MS) {
+      quietAt = Date.now();
+      return extendSession({ quietly: true });
+    }
+    warned = true;
     toasts.show({
       id: 'session',
       tone: 'warning',
       timeout: 0,
       message: `Your session ends at ${clock.format(expiry)}.`,
-      action: { label: 'Stay signed in', run: extendSession },
+      action: { label: 'Stay signed in', run: () => extendSession() },
     });
   }
-  async function extendSession() {
-    try {
-      const data = await api.refreshToken();
-      useToken(data.token);
-      toasts.show({
-        id: 'session-extended',
-        tone: 'success',
-        timeout: 4000,
-        message: `You stay signed in until ${clock.format(tokenExpiry(data.token))}.`,
-      });
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 401) return; // expire() took over
-      toasts.show({
-        id: 'session',
-        tone: 'danger',
-        timeout: 0,
-        message: describeError(err)?.message || 'Could not extend the session.',
-        action: { label: 'Try again', run: extendSession },
-      });
-    }
+  // One refresh at a time: a click on "Stay signed in" is also input.
+  let extending = null;
+  function extendSession({ quietly = false } = {}) {
+    warned = false;
+    extending ||= (async () => {
+      try {
+        const data = await api.refreshToken();
+        useToken(data.token);
+        if (quietly) return;
+        toasts.show({
+          id: 'session-extended',
+          tone: 'success',
+          timeout: 4000,
+          message: `You stay signed in until ${clock.format(tokenExpiry(data.token))}.`,
+        });
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 401) return; // expire() took over
+        const expiry = tokenExpiry(token.value);
+        toasts.show({
+          id: 'session',
+          tone: 'danger',
+          timeout: 0,
+          message: [
+            describeError(err)?.message || 'Could not extend the session.',
+            expiry && `It ends at ${clock.format(expiry)}.`,
+          ]
+            .filter(Boolean)
+            .join(' '),
+          action: { label: 'Try again', run: () => extendSession() },
+        });
+      } finally {
+        extending = null;
+      }
+    })();
+    return extending;
   }
+  // After the warning, the first input keeps the session. A pointer that moves counts; the
+  // browser's own move events for a pointer at rest (as the page changes under it) don't.
+  function onInput(event) {
+    if (event.type === 'pointermove' && !event.movementX && !event.movementY) return;
+    lastInput = Date.now();
+    if (warned) extendSession();
+  }
+  const INPUT_EVENTS = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'];
   watch(token, scheduleSession);
   // A refreshed token. Within the same second the server can send the very same one back:
   // then `token` doesn't change, so the timers are set here.
@@ -143,6 +190,9 @@
     window.addEventListener('offline', onOffline);
     window.addEventListener('online', onOnline);
     document.addEventListener('visibilitychange', onVisible);
+    for (const type of INPUT_EVENTS) {
+      window.addEventListener(type, onInput, { capture: true, passive: true });
+    }
     if (navigator.onLine === false) onOffline();
     if (authToken.get()) {
       api
@@ -165,11 +215,14 @@
     window.removeEventListener('offline', onOffline);
     window.removeEventListener('online', onOnline);
     document.removeEventListener('visibilitychange', onVisible);
+    for (const type of INPUT_EVENTS) window.removeEventListener(type, onInput, { capture: true });
   });
 </script>
 
 <template>
-  <div class="flex min-h-screen bg-canvas text-fg">
+  <!-- inert behind the palette: neither the pointer nor the keyboard nor a screen reader
+       reaches the page while it is open -->
+  <div class="flex min-h-screen bg-canvas text-fg" :inert="paletteOpen || null">
     <AppRail v-if="token && !bare" :user="user" class="hidden md:flex" @logout="logout" />
     <div class="flex min-w-0 flex-1 flex-col">
       <AppTopBar
@@ -179,16 +232,23 @@
         :class="token && 'md:hidden'"
         @logout="logout"
       />
-      <router-view
-        :token="token"
-        class="flex-grow"
-        @authenticated="handleAuthenticated"
-        @logout="logout"
-      />
+      <!-- Each page fades in (7.2); the dashboard stays while only its route changes. -->
+      <router-view v-slot="{ Component, route: page }">
+        <div :key="page.path" class="gq-enter flex flex-grow flex-col">
+          <component
+            :is="Component"
+            :token="token"
+            class="flex-grow"
+            @authenticated="handleAuthenticated"
+            @logout="logout"
+          />
+        </div>
+      </router-view>
       <AppTabBar v-if="token && !bare" class="md:hidden" />
     </div>
     <ToastHost :lifted="!!token && !bare" />
   </div>
+  <CommandPalette v-if="token && !bare" @logout="logout" />
 </template>
 
 <style scoped></style>

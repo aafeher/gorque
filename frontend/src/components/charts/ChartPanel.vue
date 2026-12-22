@@ -321,7 +321,7 @@
 </script>
 
 <template>
-  <section :aria-labelledby="titleId" class="gq-chart" :data-chart="chart.id">
+  <section :aria-labelledby="titleId" class="gq-chart gq-enter" :data-chart="chart.id">
     <header class="flex flex-wrap items-baseline gap-x-4 gap-y-1.5">
       <h3 :id="titleId" class="text-[13px] font-semibold text-fg">{{ chart.title }}</h3>
       <ul class="flex flex-wrap items-center gap-x-1 gap-y-0.5" aria-label="Metrics">

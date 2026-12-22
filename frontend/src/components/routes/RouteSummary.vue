@@ -47,7 +47,7 @@
           <dt class="truncate text-xs text-muted">{{ tile.label }}</dt>
           <!-- The spaces are real text ("1 h 13 min"), so copying and screen readers get
                them too; the flex gap does the spacing on screen. -->
-          <dd class="mt-1.5 flex flex-wrap items-baseline gap-x-1">
+          <dd class="gq-enter mt-1.5 flex flex-wrap items-baseline gap-x-1">
             <template v-for="(part, i) in tile.parts" :key="i">
               <template v-if="i">{{ ' ' }}</template>
               <span class="font-mono text-2xl font-semibold leading-tight tabular-nums text-fg">
@@ -59,7 +59,9 @@
               </template>
             </template>
           </dd>
-          <dd class="mt-1 min-h-[16px] truncate text-[11px] text-muted">{{ tile.note }}</dd>
+          <dd class="gq-enter mt-1 min-h-[16px] truncate text-[11px] text-muted">
+            {{ tile.note }}
+          </dd>
         </div>
       </template>
       <template v-else>

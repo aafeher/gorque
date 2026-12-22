@@ -16,6 +16,7 @@
   --color-raised: 230 234 238; /* #E6EAEE tiles, hover rows, chips */
   --color-raised-hover: 227 231 236; /* #E3E7EC */
   --color-field: 255 255 255; /* #FFFFFF form fields */
+  --color-scrim: 15 23 42; /* #0F172A behind dialogs, at 40 % */
 
   /* Lines */
   --color-line: 221 226 232; /* #DDE2E8 card and divider borders */
@@ -100,6 +101,7 @@
   --color-raised: 22 26 32; /* #161A20 */
   --color-raised-hover: 29 35 43; /* #1D232B */
   --color-field: 13 16 19; /* #0D1013 */
+  --color-scrim: 0 0 0; /* behind dialogs, at 60 % */
 
   --color-line: 34 40 49; /* #222831 */
   --color-line-strong: 42 49 59; /* #2A313B */

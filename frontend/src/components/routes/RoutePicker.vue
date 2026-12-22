@@ -10,6 +10,7 @@
   import { api } from '@/api/client';
   import { describeError } from '@/api/errors';
   import { useToastStore } from '@/stores/toastStore';
+  import { useRouteIndexStore } from '@/stores/routeIndexStore';
   import BaseButton from '../ui/BaseButton.vue';
   import BaseEmptyState from '../ui/BaseEmptyState.vue';
   import BaseSkeleton from '../ui/BaseSkeleton.vue';
@@ -24,6 +25,8 @@
   const route = useRoute();
   const router = useRouter();
   const toasts = useToastStore();
+  // What is loaded here, the command palette lists too.
+  const index = useRouteIndexStore();
   // In words, with the server's own when it gave any.
   const say = (err) => {
     const text = describeError(err);
@@ -57,6 +60,7 @@
       const data = await api.getDevices();
       vehicles.value = data?.devices || [];
       vehiclesState.value = 'ready';
+      index.putVehicles(vehicles.value);
       const wanted = vehicles.value.find((v) => v.DeviceID === route.query.vehicle);
       const first = wanted || vehicles.value[0];
       // A link to a vehicle that isn't (any more) in this account: say so, show the first.
@@ -83,6 +87,7 @@
       if (vehicleId.value !== id) return; // the vehicle changed meanwhile
       sessions.value = data?.sessions || [];
       routesState.value = 'ready';
+      index.putRoutes(id, sessions.value);
       const match = wantedRoute && routes.value.find((r) => r.id === wantedRoute);
       const pick = match || (props.autoSelect ? routes.value[0] : null);
       // A link to a route that isn't (any more) there: say so.
@@ -102,6 +107,7 @@
     const wantedRoute = keepRoute ? String(route.query.route || '') || null : null;
     vehicleId.value = vehicle.DeviceID;
     routeId.value = null;
+    index.setCurrentVehicle(vehicle.DeviceID);
     emit('vehicle-selected', vehicle);
     setQuery({ vehicle: vehicle.DeviceID, route: wantedRoute });
     loadRoutes(vehicle.DeviceID, { wantedRoute });
@@ -115,24 +121,30 @@
     if (route.query.route !== item.id || route.query.vehicle !== vehicleId.value) {
       await setQuery({ vehicle: vehicleId.value, route: item.id }, { push });
     }
-    if (changed && routeId.value === item.id) emit('route-selected', item.session);
+    if (changed && routeId.value === item.id) {
+      index.visit(vehicleId.value, item.id);
+      emit('route-selected', item.session);
+    }
   }
 
-  // Back and forward: the URL changes, the panel follows.
-  watch(
-    () => route.query.route,
-    (wanted) => {
-      if (routesState.value !== 'ready' || (wanted || null) === routeId.value) return;
-      const match = wanted && routes.value.find((r) => r.id === wanted);
-      const pick = match || (props.autoSelect ? routes.value[0] : null);
-      if (pick) {
-        selectRoute(pick);
-      } else {
-        routeId.value = null;
-        emit('route-selected', null);
-      }
+  // Back and forward, and the command palette: the URL changes, the panel follows. Another
+  // vehicle first, with the route asked for.
+  watch([() => route.query.vehicle, () => route.query.route], ([wantedVehicle, wanted]) => {
+    if (vehiclesState.value !== 'ready') return;
+    if (wantedVehicle && wantedVehicle !== vehicleId.value) {
+      const other = vehicles.value.find((v) => v.DeviceID === wantedVehicle);
+      if (other) return selectVehicle(other, { keepRoute: true });
     }
-  );
+    if (routesState.value !== 'ready' || (wanted || null) === routeId.value) return;
+    const match = wanted && routes.value.find((r) => r.id === wanted);
+    const pick = match || (props.autoSelect ? routes.value[0] : null);
+    if (pick) {
+      selectRoute(pick);
+    } else {
+      routeId.value = null;
+      emit('route-selected', null);
+    }
+  });
 
   // The window got wide enough to show a route next to the list: open the newest.
   watch(

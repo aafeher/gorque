@@ -9,6 +9,8 @@
     label: { type: String, required: true },
     // A route to link to; without it the item is a button and emits click.
     to: { type: [String, Object], default: null },
+    // A keyboard shortcut shown in the tooltip, e.g. "Ctrl K".
+    shortcut: { type: String, default: '' },
   });
   defineEmits(['click']);
 
@@ -50,7 +52,12 @@
       class="pointer-events-none absolute left-full top-1/2 z-50 ml-[18px] -translate-y-1/2 whitespace-nowrap rounded border border-line bg-raised px-2 py-1 text-xs font-medium text-fg opacity-0 shadow-lg transition-opacity group-hover:opacity-100 peer-focus-visible:opacity-100"
       aria-hidden="true"
     >
-      {{ label }}
+      {{ label
+      }}<kbd
+        v-if="shortcut"
+        class="ml-2 rounded-sm border border-line-strong px-1 font-mono text-[10px] text-subtle"
+        >{{ shortcut }}</kbd
+      >
     </span>
   </div>
 </template>

@@ -30,7 +30,8 @@
       </button>
       <p v-if="vehicleName" class="truncate text-xs text-muted">{{ vehicleName }}</p>
       <!-- On small screens the time range goes on a line of its own. -->
-      <h1 class="mt-1 text-xl font-semibold tracking-tight text-fg">
+      <!-- A new route: the title fades in (7.2). -->
+      <h1 :key="item.id" class="gq-enter mt-1 text-xl font-semibold tracking-tight text-fg">
         <span>{{ item.dayLabel }}</span
         ><span class="mx-2 hidden font-normal text-muted sm:inline" aria-hidden="true">·</span
         ><span class="sr-only">, </span

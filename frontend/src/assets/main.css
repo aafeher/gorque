@@ -28,3 +28,40 @@
     scrollbar-color: rgb(var(--color-line-strong)) transparent;
   }
 }
+
+/* Motion (7.2): short and quiet; nothing moves when the system asks for reduced motion.
+   gq-enter fades an element in when it appears (also when it is shown again after
+   display: none). Opacity only, so nothing shifts while it runs. */
+@layer utilities {
+  .gq-enter {
+    animation: gq-fade-in 160ms ease-out;
+  }
+}
+
+@keyframes gq-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Menus: a quick fade in and out. */
+.gq-menu-enter-active {
+  transition: opacity 120ms ease-out;
+}
+.gq-menu-leave-active {
+  transition: opacity 75ms ease-in;
+}
+.gq-menu-enter-from,
+.gq-menu-leave-to {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gq-enter {
+    animation: none;
+  }
+  .gq-menu-enter-active,
+  .gq-menu-leave-active {
+    transition: none;
+  }
+}

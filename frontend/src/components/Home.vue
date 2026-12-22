@@ -105,7 +105,7 @@
     />
     <!-- Vehicle and routes: a full-height column on wide screens, the first screen on a phone -->
     <div
-      class="flex-col p-4 lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-[300px] lg:flex-none lg:border-r lg:border-line lg:bg-rail"
+      class="flex-col p-4 max-lg:gq-enter lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-[300px] lg:flex-none lg:border-r lg:border-line lg:bg-rail"
       :class="currentItem ? 'hidden' : 'flex'"
     >
       <RoutePicker
@@ -117,7 +117,8 @@
       />
     </div>
 
-    <main class="min-w-0 flex-1 lg:block" :class="currentItem ? 'block' : 'hidden'">
+    <!-- On a phone list and route take turns; each fades in when it comes (7.2). -->
+    <main class="min-w-0 flex-1 max-lg:gq-enter lg:block" :class="currentItem ? 'block' : 'hidden'">
       <div class="mx-auto max-w-[1600px] space-y-4 px-4 pb-8 pt-3 sm:px-6 lg:pt-5">
         <template v-if="currentItem">
           <RouteHeader

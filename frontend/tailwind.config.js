@@ -18,6 +18,7 @@ export default {
           'raised',
           'raised-hover',
           'field',
+          'scrim',
           'line',
           'line-strong',
           'line-control',

@@ -1,5 +1,11 @@
 <script setup>
   // Desktop navigation: a 64 px icon rail (R4).
+  import { Search } from '@lucide/vue';
+  import {
+    PALETTE_KEYS,
+    PALETTE_SHORTCUT,
+    useCommandPalette,
+  } from '@/composables/useCommandPalette';
   import AccountMenu from './AccountMenu.vue';
   import RailItem from './RailItem.vue';
   import ThemeMenu from './ThemeMenu.vue';
@@ -7,6 +13,8 @@
 
   defineProps({ user: { type: Object, default: null } });
   defineEmits(['logout']);
+
+  const palette = useCommandPalette();
 </script>
 
 <template>
@@ -25,6 +33,14 @@
         g
       </a>
     </router-link>
+    <RailItem
+      :icon="Search"
+      label="Jump to…"
+      :shortcut="PALETTE_SHORTCUT"
+      :aria-keyshortcuts="PALETTE_KEYS"
+      aria-haspopup="dialog"
+      @click="palette.show()"
+    />
     <RailItem
       v-for="item in navItems"
       :key="item.to"

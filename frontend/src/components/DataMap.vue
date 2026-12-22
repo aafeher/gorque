@@ -247,7 +247,10 @@
     addRouteMarkers(shown);
     updateCursor();
     showRange(false);
-    fitRoute(false);
+    // The first route jumps into view; from one route to the next the map flies (7.2), unless
+    // the system asks for reduced motion (MapLibre then jumps by itself).
+    fitPoints(routePoints, shownOnce, SWITCH_MS);
+    shownOnce = true;
   }
 
   // Nothing of the route left behind: line, markers, cursor, picked stretch.
@@ -438,7 +441,7 @@
   function fitRoute(animate = true) {
     fitPoints(routePoints, animate);
   }
-  function fitPoints(points, animate) {
+  function fitPoints(points, animate, duration) {
     const map = mapInstance.value;
     if (!map || !points.length) return;
     const bounds = new maplibregl.LngLatBounds();
@@ -447,8 +450,12 @@
       padding: { top: 56, right: 64, bottom: 56, left: 48 },
       maxZoom: 15,
       animate,
+      ...(duration && { duration }),
     });
   }
+  // How long the flight from one route to the next takes, and whether one was shown yet.
+  const SWITCH_MS = 800;
+  let shownOnce = false;
 </script>
 
 <template>
@@ -466,7 +473,7 @@
 
     <p
       v-if="status === 'loading'"
-      class="absolute left-1/2 top-3 z-[4] flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded border border-line-strong bg-surface/95 px-3 py-1.5 text-xs text-fg-secondary shadow-sm"
+      class="gq-enter absolute left-1/2 top-3 z-[4] flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded border border-line-strong bg-surface/95 px-3 py-1.5 text-xs text-fg-secondary shadow-sm"
       role="status"
       data-map-state="loading"
     >
