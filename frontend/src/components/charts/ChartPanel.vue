@@ -383,6 +383,13 @@
       @keydown="onKeydown"
       @blur="onBlur"
     >
+      <p
+        v-if="!chart.series.some((s) => s.data.length)"
+        class="pointer-events-none absolute inset-0 z-[1] flex items-center justify-center text-sm text-subtle"
+        data-chart-empty
+      >
+        None of these metrics has a reading on this route.
+      </p>
       <VueApexCharts
         ref="plot"
         width="100%"

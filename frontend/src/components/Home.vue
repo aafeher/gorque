@@ -4,10 +4,14 @@
   // details. On a phone the list and the route are two screens: picking a route opens it,
   // "Routes" goes back to the list.
   import { computed, ref } from 'vue';
+  import { useMapStore } from '@/stores/mapStore';
+  import { useChartStore } from '@/stores/chartStore';
   import { useRoute, useRouter } from 'vue-router';
   import { Route as RouteIcon } from '@lucide/vue';
   import { useMediaQuery } from '@/composables/useMediaQuery';
   import BaseEmptyState from './ui/BaseEmptyState.vue';
+  import BaseProgress from './ui/BaseProgress.vue';
+  import RouteLoadError from './routes/RouteLoadError.vue';
   import RoutePicker from './routes/RoutePicker.vue';
   import RouteHeader from './routes/RouteHeader.vue';
   import RouteSummary from './routes/RouteSummary.vue';
@@ -64,6 +68,18 @@
 
   // Where the page scrolls on the way between list and route: the router's scrollBehavior.
 
+  // The route's records: one download for the tiles, the map and the charts. While it runs,
+  // a thin bar along the top; when it fails, one note with "Try again" (7.1).
+  const mapStore = useMapStore();
+  const chartStore = useChartStore();
+  const routeLoading = computed(() => !!currentItem.value && mapStore.loading);
+  const routeError = computed(() =>
+    currentItem.value && !mapStore.loading ? mapStore.error : null
+  );
+  const retryRoute = () => {
+    if (currentItem.value) chartStore.fetchChartData(selectedDeviceId.value, currentItem.value.id);
+  };
+
   const handleDeviceSelected = (device) => {
     if (selectedDeviceId.value !== device.DeviceID) {
       selectedSessionId.value = null;
@@ -81,6 +97,12 @@
 
 <template>
   <div v-if="token" class="flex flex-col lg:flex-row lg:items-start">
+    <BaseProgress
+      v-if="routeLoading"
+      label="Loading the route"
+      class="fixed inset-x-0 top-0 z-[60]"
+      data-route-progress
+    />
     <!-- Vehicle and routes: a full-height column on wide screens, the first screen on a phone -->
     <div
       class="flex-col p-4 lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-[300px] lg:flex-none lg:border-r lg:border-line lg:bg-rail"
@@ -106,6 +128,7 @@
             @go="goToRoute"
             @back="backToRoutes"
           />
+          <RouteLoadError v-if="routeError" :error="routeError" @retry="retryRoute" />
           <RouteSummary
             :device-id="selectedDeviceId"
             :session-id="currentItem.id"

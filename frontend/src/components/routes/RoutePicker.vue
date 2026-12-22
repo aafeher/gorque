@@ -8,6 +8,8 @@
   import { useRoute, useRouter } from 'vue-router';
   import { Car, CircleAlert, Route as RouteIcon } from '@lucide/vue';
   import { api } from '@/api/client';
+  import { describeError } from '@/api/errors';
+  import { useToastStore } from '@/stores/toastStore';
   import BaseButton from '../ui/BaseButton.vue';
   import BaseEmptyState from '../ui/BaseEmptyState.vue';
   import BaseSkeleton from '../ui/BaseSkeleton.vue';
@@ -21,6 +23,13 @@
   const emit = defineEmits(['vehicle-selected', 'route-selected', 'routes-changed']);
   const route = useRoute();
   const router = useRouter();
+  const toasts = useToastStore();
+  // In words, with the server's own when it gave any.
+  const say = (err) => {
+    const text = describeError(err);
+    if (!text) return '';
+    return text.detail ? `${text.message} (Server: ${text.detail})` : text.message;
+  };
 
   const vehicles = ref([]);
   const vehiclesState = ref('loading'); // loading | ready | error
@@ -50,9 +59,18 @@
       vehiclesState.value = 'ready';
       const wanted = vehicles.value.find((v) => v.DeviceID === route.query.vehicle);
       const first = wanted || vehicles.value[0];
+      // A link to a vehicle that isn't (any more) in this account: say so, show the first.
+      if (route.query.vehicle && !wanted) {
+        toasts.show({
+          id: 'link',
+          message: first
+            ? `That vehicle isn't in your account. Showing ${first.ProfileName || 'your first vehicle'}.`
+            : "That vehicle isn't in your account.",
+        });
+      }
       if (first) selectVehicle(first, { keepRoute: !!wanted });
     } catch (err) {
-      vehiclesError.value = err.message;
+      vehiclesError.value = say(err);
       vehiclesState.value = 'error';
     }
   }
@@ -67,11 +85,15 @@
       routesState.value = 'ready';
       const match = wantedRoute && routes.value.find((r) => r.id === wantedRoute);
       const pick = match || (props.autoSelect ? routes.value[0] : null);
+      // A link to a route that isn't (any more) there: say so.
+      if (wantedRoute && !match) {
+        toasts.show({ id: 'link', message: "That route wasn't found. It may have been deleted." });
+      }
       if (pick) selectRoute(pick);
       else if (wantedRoute) setQuery({ route: null });
     } catch (err) {
       if (vehicleId.value !== id) return;
-      routesError.value = err.message;
+      routesError.value = say(err);
       routesState.value = 'error';
     }
   }

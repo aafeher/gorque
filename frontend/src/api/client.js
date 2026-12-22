@@ -19,6 +19,30 @@ export const authToken = {
   },
 };
 
+// Called when the server turns down the token of a signed-in request (401): the app signs
+// out and says why. Not for a token replaced meanwhile (refreshed or signed out).
+let onExpired = null;
+export function onSessionExpired(handler) {
+  onExpired = handler;
+}
+
+// What the server says when it turns the token down (middlewares/jwt.go, and the refresh
+// and user lookups in handlers/). Other 401s answer the request itself, such as a wrong
+// current password, and leave the session alone. A 401 without a message (from a proxy,
+// say) counts as the token's.
+const TOKEN_REFUSALS = [
+  'missing authorization header',
+  'wrong authorization method',
+  'invalid token',
+  'missing user_id claim',
+  'user id not found in context',
+];
+export function refusesToken(status, data) {
+  if (status !== 401) return false;
+  const message = data && typeof data === 'object' ? String(data.error || '') : '';
+  return !message || TOKEN_REFUSALS.includes(message.toLowerCase());
+}
+
 export class ApiError extends Error {
   constructor(message, status, data) {
     super(message);
@@ -65,6 +89,7 @@ export async function request(path, { method = 'GET', query, body, auth = true, 
   const data = await readBody(response);
 
   if (!response.ok) {
+    if (refusesToken(response.status, data) && token && token === authToken.get()) onExpired?.();
     const serverMessage = data && typeof data === 'object' ? data.error : null;
     throw new ApiError(serverMessage || `HTTP error: ${response.status}`, response.status, data);
   }

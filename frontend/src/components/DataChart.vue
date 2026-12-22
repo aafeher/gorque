@@ -1,12 +1,15 @@
 <script setup>
   import { computed, ref, watch } from 'vue';
-  import { ChartLine, CircleAlert, LoaderCircle } from '@lucide/vue';
+  import { ChartLine } from '@lucide/vue';
   import { useChartStore } from '@/stores/chartStore';
   import { useTheme } from '@/composables/useTheme';
   import { useCursorStore } from '@/stores/cursorStore';
   import { useRangeStore } from '@/stores/rangeStore';
   import ChartPanel from './charts/ChartPanel.vue';
   import RangeBar from './charts/RangeBar.vue';
+  import ChartPlaceholder from './charts/ChartPlaceholder.vue';
+  import BaseAlert from './ui/BaseAlert.vue';
+  import BaseEmptyState from './ui/BaseEmptyState.vue';
   import { readChartPalette } from './charts/chartTheme';
 
   const props = defineProps({
@@ -34,14 +37,21 @@
   const palette = ref(readPalette());
   watch(theme.isDark, () => (palette.value = readPalette()), { flush: 'post' });
 
-  const ready = computed(
-    () =>
-      !chartStore.loading &&
-      !chartStore.configLoading &&
-      !chartStore.error &&
-      !chartStore.configError &&
-      chartStore.initialized &&
-      Object.keys(chartStore.chartData).length > 0
+  // loading: each chart's frame, its readings on the way; error: the page says why
+  // (RouteLoadError), the charts just wait; empty: a route without records.
+  const state = computed(() => {
+    const asked =
+      chartStore.currentDeviceId === props.selectedDeviceId &&
+      chartStore.currentSessionId === props.selectedSessionId;
+    if (chartStore.loading || chartStore.configLoading) return 'loading';
+    if (chartStore.error) return 'error';
+    if (!asked || !chartStore.initialized) return 'loading';
+    return Object.keys(chartStore.chartData).length ? 'ready' : 'empty';
+  });
+  const ready = computed(() => state.value === 'ready');
+  // Without its chart settings the page shows the speed chart only, and says so.
+  const configFailed = computed(
+    () => !!chartStore.configError && !chartStore.configLoaded && !chartStore.configLoading
   );
 
   watch(
@@ -57,48 +67,54 @@
 </script>
 
 <template>
-  <!-- The minimum height gives the loading, error and empty notes room. -->
-  <div class="relative min-h-[240px] w-full">
-    <div
-      v-if="chartStore.loading || chartStore.configLoading"
-      class="absolute inset-0 z-10 flex items-center justify-center bg-surface/80"
-    >
-      <div class="p-4 text-center">
-        <LoaderCircle class="inline-block h-8 w-8 animate-spin text-accent" aria-hidden="true" />
-        <p class="mt-2 text-muted">Loading data...</p>
+  <div class="w-full">
+    <BaseAlert v-if="configFailed" tone="info" class="mb-4" data-config-error>
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span class="min-w-0 flex-1">
+          Couldn't load your chart settings, so only the speed chart is shown.
+        </span>
+        <button
+          type="button"
+          class="font-medium text-accent hover:underline"
+          @click="chartStore.fetchChartConfigurations()"
+        >
+          Try again
+        </button>
       </div>
-    </div>
+    </BaseAlert>
 
-    <div
-      v-else-if="chartStore.error || chartStore.configError"
-      class="absolute inset-0 z-10 flex items-center justify-center bg-surface"
-    >
-      <div class="p-4 text-center text-danger">
-        <CircleAlert class="mx-auto h-10 w-10 text-danger" aria-hidden="true" />
-        <p class="mt-2">{{ chartStore.error || chartStore.configError }}</p>
-      </div>
-    </div>
-
-    <div
-      v-else-if="!ready"
-      class="absolute inset-0 z-10 flex items-center justify-center bg-surface"
-    >
-      <div class="p-4 text-center text-subtle">
-        <ChartLine class="mx-auto h-10 w-10 text-faint" aria-hidden="true" />
-        <p class="mt-2">No data to display</p>
-      </div>
-    </div>
-
-    <RangeBar v-if="ready" :data="chartStore.chartData" class="mb-4" />
-    <div v-if="ready" class="divide-y divide-line">
-      <ChartPanel
-        v-for="chart in chartStore.allChartSeries"
+    <div v-if="state === 'loading'" class="divide-y divide-line" aria-busy="true">
+      <ChartPlaceholder
+        v-for="chart in chartStore.chartConfigurations"
         :key="chart.id"
         :chart="chart"
         :palette="palette"
-        :times="chartStore.times"
         class="py-4 first:pt-0 last:pb-0"
       />
     </div>
+    <BaseEmptyState
+      v-else-if="state !== 'ready'"
+      :icon="ChartLine"
+      class="min-h-[240px]"
+      :title="state === 'error' ? 'Charts not loaded' : 'No readings in this route'"
+      :description="
+        state === 'error' ? 'They appear once the route loads.' : 'Torque sent it empty.'
+      "
+      :data-chart-state="state"
+    />
+
+    <template v-else>
+      <RangeBar :data="chartStore.chartData" class="mb-4" />
+      <div class="divide-y divide-line">
+        <ChartPanel
+          v-for="chart in chartStore.allChartSeries"
+          :key="chart.id"
+          :chart="chart"
+          :palette="palette"
+          :times="chartStore.times"
+          class="py-4 first:pt-0 last:pb-0"
+        />
+      </div>
+    </template>
   </div>
 </template>

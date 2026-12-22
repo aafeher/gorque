@@ -27,9 +27,10 @@ export const useChartStore = defineStore('chart', () => {
   const currentDeviceId = ref(null);
   const currentSessionId = ref(null);
   const configLoading = ref(false);
+  // Without its chart settings the page still shows the speed chart (FALLBACK_CHARTS).
   const configError = ref(null);
   // The chart settings are the same for every route: loaded once, again only after a failure.
-  let configLoaded = false;
+  const configLoaded = ref(false);
 
   // The time of every reading of the route (epoch ms, oldest first): where the shared cursor
   // can stop.
@@ -56,7 +57,7 @@ export const useChartStore = defineStore('chart', () => {
   );
 
   async function fetchChartConfigurations() {
-    if (configLoaded) return;
+    if (configLoaded.value) return;
     configLoading.value = true;
     configError.value = null;
     try {
@@ -64,12 +65,12 @@ export const useChartStore = defineStore('chart', () => {
       const charts = data?.configuration?.charts;
       if (Array.isArray(charts) && charts.length) {
         chartConfigurations.value = charts;
-        configLoaded = true;
+        configLoaded.value = true;
       } else {
         chartConfigurations.value = FALLBACK_CHARTS;
       }
     } catch (err) {
-      configError.value = err.message;
+      configError.value = err;
       chartConfigurations.value = FALLBACK_CHARTS;
     } finally {
       configLoading.value = false;
@@ -93,15 +94,13 @@ export const useChartStore = defineStore('chart', () => {
     error.value = null;
 
     try {
-      await fetchChartConfigurations();
-
       // The route's records come from the map store: the map, the summary tiles and the
-      // charts all use one download.
+      // charts all use one download. The chart settings come at the same time.
       const mapStore = useMapStore();
-      await mapStore.fetchMapData(deviceId, sessionId);
+      await Promise.all([fetchChartConfigurations(), mapStore.fetchMapData(deviceId, sessionId)]);
       if (request !== latestRequest) return;
       if (mapStore.currentDeviceId !== deviceId || mapStore.currentSessionId !== sessionId) {
-        throw new Error(mapStore.error || 'Could not load the route data');
+        throw mapStore.error || new Error('Could not load the route data');
       }
 
       chartData.value = mapStore.dataMap?.data || {};
@@ -110,7 +109,7 @@ export const useChartStore = defineStore('chart', () => {
       initialized.value = true;
     } catch (err) {
       if (request !== latestRequest) return;
-      error.value = err.message;
+      error.value = err;
     } finally {
       if (request === latestRequest) loading.value = false;
     }
@@ -126,7 +125,9 @@ export const useChartStore = defineStore('chart', () => {
     error,
     configLoading,
     configError,
+    configLoaded,
     fetchChartData,
+    fetchChartConfigurations,
     currentDeviceId,
     currentSessionId,
   };

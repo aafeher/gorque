@@ -1,6 +1,6 @@
 <script setup>
-  import { nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue';
-  import { CircleAlert, LoaderCircle, Map as MapIcon } from '@lucide/vue';
+  import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue';
+  import { LoaderCircle, Map as MapIcon, MapPinOff } from '@lucide/vue';
   import { useMapStore } from '@/stores/mapStore';
   import { useTheme } from '@/composables/useTheme';
   import {
@@ -19,6 +19,7 @@
   import { rowsBetween } from '@/components/routes/routeRange';
   import SpeedLegend from '@/components/map/SpeedLegend.vue';
   import MapControls from '@/components/map/MapControls.vue';
+  import BaseEmptyState from '@/components/ui/BaseEmptyState.vue';
   import maplibregl from 'maplibre-gl';
   import 'maplibre-gl/dist/maplibre-gl.css';
 
@@ -40,6 +41,7 @@
 
   const root = ref(null);
   const mapContainer = ref(null);
+  const NO_FEATURES = { type: 'FeatureCollection', features: [] };
   // Shallow: Vue must not wrap the MapLibre map in a reactive proxy.
   const mapInstance = shallowRef(null);
   let mapLoaded = false;
@@ -50,20 +52,59 @@
   let markers = [];
   // The fixes with their times, for the shared cursor (6.2).
   let track = [];
+  // Which route the map shows ("device/session"), so it isn't drawn twice.
+  let drawnKey = null;
 
-  // After the DOM update, so the container is there for the first route.
+  // The route asked for: what the map shows of it (7.1). loading: the base map stays, with a
+  // note on top; error: the page says why (RouteLoadError), the map just waits; empty: no
+  // records at all; no-gps: records, but not one position.
+  const isAskedFor = () =>
+    mapStore.currentDeviceId === props.selectedDeviceId &&
+    mapStore.currentSessionId === props.selectedSessionId;
+  const noFix = ref(false);
+  // The browser can't draw maps at all (no WebGL).
+  const noWebGL = ref(false);
+  const status = computed(() => {
+    if (mapStore.loading || (!isAskedFor() && !mapStore.error)) return 'loading';
+    if (!isAskedFor()) return 'error';
+    if (!Object.keys(mapStore.dataMap.data || {}).length) return 'empty';
+    if (noWebGL.value) return 'unsupported';
+    return noFix.value ? 'no-gps' : 'ready';
+  });
+  const mapState = computed(
+    () =>
+      ({
+        error: { title: 'Map not loaded', description: 'It appears once the route loads.' },
+        empty: { title: 'No readings in this route', description: 'Torque sent it empty.' },
+        'no-gps': {
+          title: 'No GPS positions in this route',
+          description: 'Torque sent readings, but not one location.',
+        },
+        unsupported: {
+          title: "Can't show the map",
+          description: "This browser can't draw maps: WebGL is off or not supported.",
+        },
+      })[status.value] || { title: '', description: '' }
+  );
+
+  // Another route: the one on the map goes at once, so it isn't taken for the new one.
   watch(
     () => [props.selectedDeviceId, props.selectedSessionId],
-    async () => {
-      if (!props.selectedDeviceId || !props.selectedSessionId) return;
-      await mapStore.fetchMapData(props.selectedDeviceId, props.selectedSessionId);
-      // A newer route is loading, or this one has nothing to draw.
-      if (mapStore.loading || !Object.keys(mapStore.dataMap.data).length) return;
-      if (mapInstance.value) {
-        updateMap();
-      } else {
-        initMap();
-      }
+    ([deviceId, sessionId]) => {
+      if (!deviceId || !sessionId) return;
+      if (drawnKey !== `${deviceId}/${sessionId}`) clearRoute();
+      mapStore.fetchMapData(deviceId, sessionId);
+    },
+    { immediate: true }
+  );
+  // Drawn once its records are in (also after "Try again"). After the DOM update, so the
+  // container is there for the first route.
+  watch(
+    () => status.value === 'ready' || status.value === 'no-gps',
+    (ready) => {
+      if (!ready) return;
+      if (mapInstance.value) updateMap();
+      else initMap();
     },
     { immediate: true, flush: 'post' }
   );
@@ -132,20 +173,27 @@
   });
 
   function initMap() {
-    if (!mapContainer.value || mapInstance.value) return;
+    if (!mapContainer.value || mapInstance.value || noWebGL.value) return;
 
     const center = mapStore.dataMap.center?.length ? mapStore.dataMap.center : [0, 0];
 
     mapLoaded = false;
-    mapInstance.value = new maplibregl.Map({
-      container: mapContainer.value,
-      style: buildMapStyle(readMapPalette()),
-      center: [center[1], center[0]],
-      zoom: 12,
-      // Without "compact": one line on wide maps; on maps up to 640 px an "i" that starts
-      // open and folds at the first drag.
-      attributionControl: {},
-    });
+    try {
+      mapInstance.value = new maplibregl.Map({
+        container: mapContainer.value,
+        style: buildMapStyle(readMapPalette()),
+        center: [center[1], center[0]],
+        zoom: 12,
+        // Without "compact": one line on wide maps; on maps up to 640 px an "i" that starts
+        // open and folds at the first drag.
+        attributionControl: {},
+      });
+    } catch {
+      // No WebGL (switched off, or an old device): the map can't draw; the rest of the
+      // page works as ever.
+      noWebGL.value = true;
+      return;
+    }
 
     // Zoom, fit and full screen are MapControls; the speed legend takes the bottom left, so
     // the scale goes bottom right, over the attribution.
@@ -165,11 +213,16 @@
 
   function updateMap() {
     const map = mapInstance.value;
-    if (!map || !mapLoaded || !Object.keys(mapStore.dataMap.data || {}).length) return;
+    if (!map || !mapLoaded || !isAskedFor() || !Object.keys(mapStore.dataMap.data || {}).length) {
+      return;
+    }
+    const key = `${props.selectedDeviceId}/${props.selectedSessionId}`;
+    if (drawnKey === key) return;
+    drawnKey = key;
 
     const shown = speedRoute(mapStore.dataMap.data);
-    if (!shown.points.length) {
-      console.warn('There are no coordinates to render on the map.');
+    noFix.value = !shown.points.length;
+    if (noFix.value) {
       drawn.value = null;
       return;
     }
@@ -197,10 +250,26 @@
     fitRoute(false);
   }
 
+  // Nothing of the route left behind: line, markers, cursor, picked stretch.
+  function clearRoute() {
+    if (drawnKey === null) return; // nothing drawn yet
+    drawnKey = null;
+    noFix.value = false;
+    drawn.value = null;
+    routePoints = [];
+    track = [];
+    markers.forEach((marker) => marker.remove());
+    markers = [];
+    updateCursor();
+    const map = mapInstance.value;
+    if (!map || !mapLoaded) return;
+    map.getSource(ROUTE_SOURCE)?.setData(NO_FEATURES);
+    map.getSource(RANGE_SOURCE)?.setData(NO_FEATURES);
+  }
+
   // The stretch picked on a chart (6.3): drawn on top in full, the rest of the route dimmed,
   // and the map moved to it (not while it is dragged along on a chart). Without one, the
   // whole route again.
-  const NO_FEATURES = { type: 'FeatureCollection', features: [] };
   const FULL_OPACITY = Object.fromEntries(
     routeLayers({}).map((layer) => [layer.id, layer.paint['line-opacity'] ?? 1])
   );
@@ -390,49 +459,32 @@
     :class="coversWindow ? 'fixed inset-0 z-[70]' : 'relative'"
   >
     <div
-      v-if="mapStore.loading"
-      class="absolute inset-0 flex items-center justify-center bg-surface/80 z-10"
-    >
-      <div class="text-center p-4">
-        <LoaderCircle class="inline-block animate-spin h-8 w-8 text-accent" aria-hidden="true" />
-        <p class="mt-2 text-muted">Loading map data ...</p>
-      </div>
-    </div>
-
-    <div
-      v-else-if="mapStore.error"
-      class="absolute inset-0 flex items-center justify-center bg-surface z-10"
-    >
-      <div class="text-center p-4 text-danger">
-        <CircleAlert class="h-10 w-10 mx-auto text-danger" aria-hidden="true" />
-        <p class="mt-2">{{ mapStore.error }}</p>
-      </div>
-    </div>
-
-    <div
-      v-else-if="!mapStore.initialized || Object.keys(mapStore.dataMap.data).length === 0"
-      class="absolute inset-0 flex items-center justify-center bg-surface z-10"
-    >
-      <div class="text-center p-4 text-subtle">
-        <MapIcon class="h-10 w-10 mx-auto text-faint" aria-hidden="true" />
-        <p class="mt-2">There are no data to render map.</p>
-      </div>
-    </div>
-
-    <div
       ref="mapContainer"
       class="gq-map absolute inset-0"
-      :class="{
-        'opacity-0':
-          mapStore.loading ||
-          mapStore.error ||
-          !mapStore.initialized ||
-          Object.keys(mapStore.dataMap.data).length === 0,
-      }"
+      :class="{ 'opacity-0': status !== 'loading' && status !== 'ready' }"
     ></div>
 
+    <p
+      v-if="status === 'loading'"
+      class="absolute left-1/2 top-3 z-[4] flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded border border-line-strong bg-surface/95 px-3 py-1.5 text-xs text-fg-secondary shadow-sm"
+      role="status"
+      data-map-state="loading"
+    >
+      <LoaderCircle class="h-3.5 w-3.5 animate-spin text-accent" aria-hidden="true" />
+      Loading route…
+    </p>
+
+    <BaseEmptyState
+      v-else-if="status !== 'ready'"
+      class="absolute inset-0 z-10"
+      :icon="status === 'no-gps' ? MapPinOff : MapIcon"
+      :title="mapState.title"
+      :description="mapState.description"
+      :data-map-state="status"
+    />
+
     <MapControls
-      v-show="drawn && !mapStore.loading && !mapStore.error"
+      v-show="drawn && status === 'ready'"
       :map="mapInstance"
       :fullscreen="fullscreen"
       class="absolute right-2 top-2 z-[3]"
@@ -441,7 +493,7 @@
     />
 
     <SpeedLegend
-      v-if="drawn?.source && !mapStore.loading && !mapStore.error"
+      v-if="drawn?.source && status === 'ready'"
       :source="drawn.source"
       :has-unknown="drawn.hasUnknown"
       :has-gap="drawn.hasGap"

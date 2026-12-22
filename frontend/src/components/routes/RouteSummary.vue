@@ -2,7 +2,6 @@
   // The summary tiles of the selected route: distance, duration, speeds, consumption and RPM,
   // worked out from the route's records (the same request the map makes, shared).
   import { computed, watch } from 'vue';
-  import { CircleAlert } from '@lucide/vue';
   import { useMapStore } from '@/stores/mapStore';
   import BaseSkeleton from '../ui/BaseSkeleton.vue';
   import { summarizeRoute, summaryTiles } from './routeStats';
@@ -80,11 +79,8 @@
         </div>
       </template>
     </dl>
-    <p v-if="failed" class="mt-2 flex items-center gap-1.5 text-xs text-danger" role="alert">
-      <CircleAlert class="h-3.5 w-3.5 flex-none" aria-hidden="true" />
-      Could not load this route's data: {{ mapStore.error }}
-    </p>
-    <span v-else-if="!tiles" class="sr-only">Loading the route summary…</span>
+    <!-- A failed load: the dashes say "no figures"; the page says why (RouteLoadError). -->
+    <span v-if="!tiles && !failed" class="sr-only">Loading the route summary…</span>
   </section>
 </template>
 

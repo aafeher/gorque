@@ -3,6 +3,7 @@ import Login from '../components/Login.vue';
 import Register from '../components/Register.vue';
 import Home from '../components/Home.vue';
 import Profile from '../components/Profile.vue';
+import NotFound from '../components/NotFound.vue';
 import { authToken } from '@/api/client';
 
 const routes = [
@@ -27,6 +28,8 @@ const routes = [
 if (import.meta.env.DEV) {
   routes.push({ path: '/dev/ui', component: () => import('../components/dev/UiGallery.vue') });
 }
+// Last: any other address.
+routes.push({ path: '/:pathMatch(.*)*', name: 'not-found', component: NotFound });
 
 const router = createRouter({
   history: createWebHistory(),
@@ -48,7 +51,8 @@ const router = createRouter({
 router.beforeEach((to, from, next) => {
   const isLoggedIn = !!authToken.get();
   if (to.meta.requiresAuth && !isLoggedIn) {
-    next('/login');
+    // Signing in leads back here (a shared link to a route, say).
+    next({ path: '/login', query: to.fullPath === '/' ? {} : { redirect: to.fullPath } });
   } else if (to.meta.requiresGuest && isLoggedIn) {
     // Already signed in: sign in and sign up have nothing to offer.
     next('/');

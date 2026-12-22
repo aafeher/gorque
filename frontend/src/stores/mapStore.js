@@ -6,6 +6,8 @@ export const useMapStore = defineStore('map', () => {
   const dataMap = ref({ center: [0.0, 0.0], coords: [], data: {} });
   const initialized = ref(false);
   const loading = ref(false);
+  // The failed request's error (ApiError, or the fetch error when there was no answer);
+  // describeError() words it for the page.
   const error = ref(null);
 
   const currentDeviceId = ref(null);
@@ -23,6 +25,8 @@ export const useMapStore = defineStore('map', () => {
       currentSessionId.value === sessionId &&
       Object.keys(dataMap.value.data).length > 0
     ) {
+      // Already here. A failure of another route asked for meanwhile is no longer news.
+      error.value = null;
       return Promise.resolve();
     }
     const key = `${deviceId}/${sessionId}`;
@@ -41,8 +45,7 @@ export const useMapStore = defineStore('map', () => {
         initialized.value = true;
       } catch (err) {
         if (pendingKey !== key) return;
-        error.value = err.message;
-        console.error(err);
+        error.value = err;
       } finally {
         if (pendingKey === key) {
           loading.value = false;

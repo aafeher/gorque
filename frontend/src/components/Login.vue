@@ -3,6 +3,7 @@
   import { useRoute, useRouter } from 'vue-router';
   import { Lock, Mail } from '@lucide/vue';
   import { api, authToken } from '@/api/client';
+  import { safeRedirect } from '@/api/session';
   import AuthLayout from './auth/AuthLayout.vue';
   import { checkEmail, checkPassword, describeAuthError } from './auth/authForm';
   import BaseAlert from './ui/BaseAlert.vue';
@@ -23,6 +24,8 @@
   const formError = ref('');
   // Set by the sign-up page when it could not sign the new account in by itself.
   const registered = computed(() => route.query.registered === '1');
+  // Set by the app when the session ran out.
+  const expired = computed(() => route.query.expired === '1');
 
   const fieldIds = { email: 'login-email', password: 'login-password' };
 
@@ -45,7 +48,8 @@
       const data = await api.login(email.value.trim(), password.value);
       authToken.set(data.token, { persist: keepSignedIn.value });
       emit('authenticated');
-      await router.push('/');
+      // Back to the page the session ended on, or the one a link led to.
+      await router.push(safeRedirect(route.query.redirect) || '/');
     } catch (err) {
       const { field, message } = describeAuthError(err);
       if (field) errors[field] = message;
@@ -68,6 +72,9 @@
       <BaseAlert v-if="formError" tone="danger">{{ formError }}</BaseAlert>
       <BaseAlert v-else-if="registered" tone="success">
         Account created. Sign in to continue.
+      </BaseAlert>
+      <BaseAlert v-else-if="expired" tone="info" data-expired>
+        Your session has expired. Sign in again to continue where you were.
       </BaseAlert>
 
       <BaseInput
