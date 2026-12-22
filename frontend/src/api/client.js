@@ -1,6 +1,17 @@
 // The one place that talks to the gorque backend: base URL, token, JSON and errors.
 
 const baseURL = import.meta.env.VITE_API_URL || '/api';
+
+// Where Torque Pro uploads to (the settings page shows it): VITE_UPLOAD_URL when it is set,
+// else /upload next to the API (GET /upload sits beside /api on the backend), on this
+// site when the API is a path.
+export function uploadUrl() {
+  const own = import.meta.env.VITE_UPLOAD_URL;
+  if (own) return own;
+  const root = baseURL.replace(/\/api\/?$/, '');
+  return new URL(`${root}/upload`, window.location.origin).href;
+}
+
 const TOKEN_KEY = 'token';
 
 // "Keep me signed in" keeps the token in localStorage; without it the token lives in

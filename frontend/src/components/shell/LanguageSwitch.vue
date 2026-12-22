@@ -9,7 +9,15 @@
     variant: { type: String, default: 'short', validator: (v) => ['short', 'long'].includes(v) },
   });
 
+  // change: a language was picked (not the one on show), for a page that confirms it.
+  const emit = defineEmits(['change']);
   const { t } = useI18n();
+
+  function choose(code) {
+    if (code === locale.value) return;
+    setLocale(code);
+    emit('change', code);
+  }
 </script>
 
 <template>
@@ -34,7 +42,7 @@
           ? 'bg-line font-semibold text-fg'
           : 'font-medium text-fg-secondary hover:bg-raised hover:text-fg',
       ]"
-      @click="setLocale(code)"
+      @click="choose(code)"
     >
       <template v-if="variant === 'short'">
         {{ code.toUpperCase() }}<span class="sr-only">, {{ t(`language.${code}`) }}</span>

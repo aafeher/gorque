@@ -104,6 +104,14 @@ export const useRouteIndexStore = defineStore('routeIndex', () => {
     return loading;
   }
 
+  // Only the vehicles, as they are now (the settings page's last upload). A failure is the
+  // caller's to show.
+  async function loadVehicles() {
+    const own = generation;
+    const list = (await api.getDevices())?.devices;
+    if (own === generation) putVehicles(list);
+  }
+
   // The figures of one vehicle's routes, unless fresh ones are there.
   function loadStats(vehicleId, { force = false } = {}) {
     if (statsLoading[vehicleId]) return statsLoading[vehicleId];
@@ -167,6 +175,7 @@ export const useRouteIndexStore = defineStore('routeIndex', () => {
     putStats,
     setCurrentVehicle,
     load,
+    loadVehicles,
     loadStats,
     visit,
     reset,

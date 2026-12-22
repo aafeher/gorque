@@ -42,7 +42,7 @@
         :value="modelValue"
         :aria-invalid="error ? 'true' : undefined"
         :aria-describedby="describedBy"
-        class="peer block w-full rounded border bg-field px-3 text-fg placeholder:text-faint transition-colors focus:outline-none focus:ring-1 disabled:cursor-not-allowed disabled:bg-raised disabled:text-muted"
+        class="peer block w-full rounded border bg-field px-3 text-fg placeholder:text-faint transition-colors focus:outline-none focus:ring-1 disabled:cursor-not-allowed disabled:bg-raised disabled:text-muted [&[readonly]]:border-line [&[readonly]]:bg-surface [&[readonly]]:text-fg-secondary"
         :class="[
           size === 'lg' ? 'h-11 text-[15px]' : 'h-10 text-sm',
           error

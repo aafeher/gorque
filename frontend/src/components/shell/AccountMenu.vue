@@ -1,7 +1,7 @@
 <script setup>
   import { computed } from 'vue';
   import { useI18n } from 'vue-i18n';
-  import { Check, LogOut, User } from '@lucide/vue';
+  import { Check, LogOut, SlidersVertical } from '@lucide/vue';
   import { LOCALES, locale, setLocale } from '@/i18n/locale';
   import BaseMenu from '../ui/BaseMenu.vue';
   import { initialsOf } from './initials';
@@ -19,7 +19,8 @@
   const initials = computed(() => initialsOf(props.user));
   const { t } = useI18n();
 
-  // The language until the settings page has it (10.2); the menu closes, as the theme's does.
+  // The language, here as well as on the settings page (as the theme is in the rail too);
+  // the menu closes, as the theme's does.
   function chooseLanguage(code, close) {
     setLocale(code);
     close({ focusTrigger: true });
@@ -56,13 +57,13 @@
       </div>
       <div class="border-b border-line py-1">
         <router-link
-          to="/profile"
+          to="/settings"
           role="menuitem"
           class="flex items-center gap-2 px-3 py-2 text-sm text-fg-secondary hover:bg-raised hover:text-fg focus:bg-raised focus:text-fg focus:outline-none"
           @click="close()"
         >
-          <User class="h-4 w-4" aria-hidden="true" />
-          {{ t('account.profile') }}
+          <SlidersVertical class="h-4 w-4" aria-hidden="true" />
+          {{ t('account.settings') }}
         </router-link>
       </div>
       <div class="border-b border-line py-1">

@@ -3,7 +3,7 @@ import { createRouter, createWebHistory } from 'vue-router';
 import Login from '../components/Login.vue';
 import Register from '../components/Register.vue';
 import Home from '../components/Home.vue';
-import Profile from '../components/Profile.vue';
+import Settings from '../components/Settings.vue';
 import Vehicles from '../components/Vehicles.vue';
 import NotFound from '../components/NotFound.vue';
 import { authToken } from '@/api/client';
@@ -38,11 +38,13 @@ const routes = [
     meta: { requiresAuth: true },
   },
   {
-    path: '/profile',
-    name: 'profile',
-    component: Profile,
-    meta: { requiresAuth: true, title: 'page.profile' },
+    path: '/settings',
+    name: 'settings',
+    component: Settings,
+    meta: { requiresAuth: true, title: 'page.settings' },
   },
+  // The profile was a page of its own until 10.2: old links and bookmarks land there.
+  { path: '/profile', redirect: { path: '/settings', hash: '#profile' } },
 ];
 
 // Development-only page with all UI building blocks; the block is dropped from production builds.
@@ -63,8 +65,9 @@ const router = createRouter({
   scrollBehavior(to, from, savedPosition) {
     // Back and forward: where that page was left (on a phone, the route list too).
     if (savedPosition) return savedPosition;
-    // Another page: from the top.
-    if (to.path !== from.path) return { top: 0 };
+    // Another page: from the top; to a section of it (/settings#torque), the page goes there
+    // itself once that section has its content.
+    if (to.path !== from.path) return to.hash ? false : { top: 0 };
     // Dashboard on a phone: a route opened from the list starts at the top.
     if (!from.query.route && to.query.route && !window.matchMedia('(min-width: 1024px)').matches) {
       return { top: 0 };

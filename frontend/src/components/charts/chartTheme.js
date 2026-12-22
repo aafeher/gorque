@@ -1,7 +1,7 @@
 // ApexCharts options built from the design tokens (src/assets/tokens.css), so the charts
 // share the app's colours and type and follow a theme change, and in the language on show
 // (i18n/locale.js), so they follow a language change too.
-import { dateFormat, locale, numberFormat } from '../../i18n/locale.js';
+import { dateFormat, hourClock, locale, numberFormat } from '../../i18n/locale.js';
 import { t } from '../../i18n/index.js';
 
 // Series colours, in this fixed order: slot n is the chart's nth metric. The order was
@@ -133,6 +133,7 @@ export function chartOptions({ chart, palette, isDark }) {
   const unit = sharedUnit(chart.series);
   // Read here, so a computed holding these options makes them again for a new language.
   const code = locale.value;
+  const twelve = hourClock.value === '12';
   const axisText = { colors: palette.subtle, fontFamily: palette.mono, fontSize: '11px' };
 
   return {
@@ -203,9 +204,10 @@ export function chartOptions({ chart, palette, isDark }) {
         datetimeUTC: false,
         datetimeFormatter: {
           ...DATE_LABELS[code],
-          hour: 'HH:mm',
-          minute: 'HH:mm',
-          second: 'HH:mm:ss',
+          // ApexCharts writes AM and PM itself, in English in both languages.
+          ...(twelve
+            ? { hour: 'h:mm TT', minute: 'h:mm TT', second: 'h:mm:ss TT' }
+            : { hour: 'HH:mm', minute: 'HH:mm', second: 'HH:mm:ss' }),
         },
         style: axisText,
       },

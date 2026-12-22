@@ -4,7 +4,7 @@
   import { LoaderCircle, Map as MapIcon, MapPinOff } from '@lucide/vue';
   import { useMapStore } from '@/stores/mapStore';
   import { useTheme } from '@/composables/useTheme';
-  import { dateFormat, locale } from '@/i18n/locale';
+  import { dateFormat, hourClock, locale } from '@/i18n/locale';
   import {
     DIMMED,
     RANGE,
@@ -443,8 +443,8 @@
     element.setAttribute('aria-label', text);
     element.title = text;
   }
-  // Drawn by hand, so labelled again by hand when the language changes.
-  watch(locale, () => {
+  // Drawn by hand, so labelled again by hand when the language or the clock changes.
+  watch([locale, hourClock], () => {
     markers.forEach((marker) => labelMarker(marker.getElement()));
     const button = root.value?.querySelector('.maplibregl-ctrl-attrib-button');
     if (button) {

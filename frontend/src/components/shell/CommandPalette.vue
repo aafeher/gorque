@@ -21,8 +21,8 @@
     Moon,
     Route as RouteIcon,
     Search,
+    SlidersVertical,
     Sun,
-    UserRound,
     X,
   } from '@lucide/vue';
   import { describeError } from '@/api/errors';
@@ -122,7 +122,7 @@
       });
     page('dashboard', '/', LayoutDashboard);
     page('vehicles', '/vehicles', Car);
-    page('profile', '/profile', UserRound);
+    page('settings', '/settings', SlidersVertical);
 
     for (const theme of themes) {
       list.push({
