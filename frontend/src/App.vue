@@ -1,12 +1,14 @@
 <script setup>
   import { computed, ref, onMounted, onUnmounted, watch } from 'vue';
   import { useRoute, useRouter } from 'vue-router';
+  import { storeToRefs } from 'pinia';
   import { setLucideProps } from '@lucide/vue';
   import { ApiError, api, authToken, onSessionExpired } from '@/api/client';
   import { describeError } from '@/api/errors';
   import { WARN_BEFORE_MS, isActive, sessionTimers, tokenExpiry } from '@/api/session';
   import { useToastStore } from '@/stores/toastStore';
   import { useRouteIndexStore } from '@/stores/routeIndexStore';
+  import { useAccountStore } from '@/stores/accountStore';
   import { useCommandPalette } from '@/composables/useCommandPalette';
   import AppRail from './components/shell/AppRail.vue';
   import CommandPalette from './components/shell/CommandPalette.vue';
@@ -38,15 +40,10 @@
   // Sign in and sign up bring their own full-screen layout. Until the first route is
   // resolved nothing is matched yet; show no bars then either, so none flash.
   const bare = computed(() => route.matched.length === 0 || route.meta.layout === 'auth');
-  const user = ref(null);
-
-  async function loadUser() {
-    try {
-      user.value = await api.getProfile();
-    } catch {
-      user.value = null;
-    }
-  }
+  // The account, shared with the profile page: a new name shows in the menu at once.
+  const account = useAccountStore();
+  const { user } = storeToRefs(account);
+  const loadUser = () => account.load();
 
   function handleAuthenticated() {
     token.value = authToken.get();
@@ -64,7 +61,7 @@
     hidePalette();
     authToken.clear();
     token.value = null;
-    user.value = null;
+    account.reset();
     routeIndex.reset();
   }
 

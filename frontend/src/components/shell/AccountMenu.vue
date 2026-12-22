@@ -2,6 +2,7 @@
   import { computed } from 'vue';
   import { LogOut, User } from '@lucide/vue';
   import BaseMenu from '../ui/BaseMenu.vue';
+  import { initialsOf } from './initials';
 
   const props = defineProps({
     user: { type: Object, default: null },
@@ -13,17 +14,7 @@
 
   const year = new Date().getFullYear();
 
-  const initials = computed(() => {
-    const name = props.user?.name?.trim();
-    if (name) {
-      return name
-        .split(/\s+/)
-        .slice(0, 2)
-        .map((part) => part[0].toUpperCase())
-        .join('');
-    }
-    return (props.user?.email?.[0] || '?').toUpperCase();
-  });
+  const initials = computed(() => initialsOf(props.user));
 
   function signOut(close) {
     close();

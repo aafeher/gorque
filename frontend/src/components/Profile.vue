@@ -1,209 +1,319 @@
 <script setup>
-  import { ref, onMounted, computed } from 'vue';
+  // The profile (7.4): the account, its name and password, and signing out, on the shared
+  // components. A saved change says so in a toast; what went wrong stays by the form, at
+  // the field it is about where there is one.
+  import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
+  import { storeToRefs } from 'pinia';
+  import { CircleAlert, LogOut } from '@lucide/vue';
   import { api } from '@/api/client';
+  import { describeError } from '@/api/errors';
+  import { useAccountStore } from '@/stores/accountStore';
+  import { useToastStore } from '@/stores/toastStore';
+  import { PASSWORD_MIN } from './auth/authForm';
+  import { checkName, checkPasswordChange, describeProfileError } from './profile/profileForm';
+  import { initialsOf } from './shell/initials';
+  import BaseAlert from './ui/BaseAlert.vue';
+  import BaseButton from './ui/BaseButton.vue';
+  import BaseCard from './ui/BaseCard.vue';
+  import BaseEmptyState from './ui/BaseEmptyState.vue';
+  import BaseInput from './ui/BaseInput.vue';
+  import BasePasswordInput from './ui/BasePasswordInput.vue';
+  import BaseSkeleton from './ui/BaseSkeleton.vue';
 
-  const profile = ref(null);
-  const error = ref(null);
-  const loading = ref(true);
+  // The app hands every page the token; this one doesn't need it, but it is a prop rather
+  // than an attribute on the page.
+  defineProps({ token: { type: String, default: null } });
+  const emit = defineEmits(['logout']);
 
-  const nameForm = ref({
-    name: '',
-  });
-  const nameLoading = ref(false);
-  const nameSuccess = ref(false);
+  const account = useAccountStore();
+  const { user, state } = storeToRefs(account);
+  const toasts = useToastStore();
 
-  const passwordForm = ref({
-    currentPassword: '',
-    newPassword: '',
-    confirmPassword: '',
-  });
-  const passwordLoading = ref(false);
-  const passwordSuccess = ref(false);
-  const passwordsDoNotMatch = computed(() => {
-    return (
-      passwordForm.value.newPassword !== passwordForm.value.confirmPassword &&
-      passwordForm.value.confirmPassword !== ''
-    );
-  });
+  // What the menu already knows shows at once; the page asks again for the latest.
+  onMounted(() => account.load());
+  const failed = computed(() => !user.value && state.value === 'error');
+  const loadError = computed(() => describeError(account.error)?.message || '');
 
-  onMounted(async () => {
+  async function focusField(id) {
+    await nextTick();
+    document.getElementById(id)?.focus();
+  }
+
+  // Name. The field follows the saved name until it is edited.
+  const name = ref('');
+  const nameError = ref('');
+  const nameFormError = ref('');
+  const savingName = ref(false);
+  const savedName = computed(() => user.value?.name || '');
+  const nameChanged = computed(() => name.value.trim() !== savedName.value);
+  let nameEdited = false;
+  watch(
+    savedName,
+    (saved) => {
+      if (!nameEdited) name.value = saved;
+    },
+    { immediate: true }
+  );
+
+  function onNameInput() {
+    nameEdited = true;
+    nameError.value = '';
+    nameFormError.value = '';
+  }
+
+  async function saveName() {
+    if (savingName.value) return;
+    nameFormError.value = '';
+    const next = name.value.trim();
+    nameError.value = checkName(next);
+    if (nameError.value) return focusField('profile-name');
+    if (next === savedName.value) return;
+    savingName.value = true;
     try {
-      const data = await api.getProfile();
-      profile.value = data;
-      nameForm.value.name = data.name || '';
+      await account.rename(next);
+      name.value = next;
+      nameEdited = false;
+      toasts.show({
+        id: 'profile-name',
+        tone: 'success',
+        timeout: 4000,
+        message: next ? 'Name saved.' : 'Name removed: you go by your email.',
+      });
     } catch (err) {
-      error.value = err.message;
+      const { field, message } = describeProfileError(err);
+      if (field === 'name') {
+        nameError.value = message;
+        focusField('profile-name');
+      } else {
+        nameFormError.value = message;
+      }
     } finally {
-      loading.value = false;
+      savingName.value = false;
     }
-  });
+  }
 
-  const updateName = async () => {
-    if (nameLoading.value) return;
-
-    nameLoading.value = true;
-    nameSuccess.value = false;
-    error.value = null;
-
-    try {
-      await api.updateProfileName(nameForm.value.name);
-      profile.value.name = nameForm.value.name;
-      nameSuccess.value = true;
-      setTimeout(() => {
-        nameSuccess.value = false;
-      }, 3000);
-    } catch (err) {
-      error.value = err.message;
-    } finally {
-      nameLoading.value = false;
-    }
+  // Password
+  const fieldIds = {
+    current: 'profile-current-password',
+    next: 'profile-new-password',
+    confirm: 'profile-confirm-password',
   };
+  const password = reactive({ current: '', next: '', confirm: '' });
+  const passwordErrors = reactive({ current: '', next: '', confirm: '' });
+  const passwordFormError = ref('');
+  const savingPassword = ref(false);
 
-  const updatePassword = async () => {
-    if (passwordLoading.value) return;
+  function onPasswordInput(field) {
+    passwordErrors[field] = '';
+    passwordFormError.value = '';
+  }
 
-    if (passwordForm.value.newPassword !== passwordForm.value.confirmPassword) {
-      return;
-    }
-
-    passwordLoading.value = true;
-    passwordSuccess.value = false;
-    error.value = null;
-
+  async function changePassword() {
+    if (savingPassword.value) return;
+    passwordFormError.value = '';
+    Object.assign(passwordErrors, checkPasswordChange(password));
+    const first = Object.keys(fieldIds).find((field) => passwordErrors[field]);
+    if (first) return focusField(fieldIds[first]);
+    savingPassword.value = true;
     try {
-      await api.updateProfilePassword(
-        passwordForm.value.currentPassword,
-        passwordForm.value.newPassword
-      );
-      passwordSuccess.value = true;
-      passwordForm.value = {
-        currentPassword: '',
-        newPassword: '',
-        confirmPassword: '',
-      };
-      setTimeout(() => {
-        passwordSuccess.value = false;
-      }, 3000);
+      await api.updateProfilePassword(password.current, password.next);
+      Object.assign(password, { current: '', next: '', confirm: '' });
+      toasts.show({
+        id: 'profile-password',
+        tone: 'success',
+        timeout: 4000,
+        message: 'Password changed. You stay signed in.',
+      });
     } catch (err) {
-      error.value = err.message;
+      const { field, message } = describeProfileError(err);
+      if (field in passwordErrors) {
+        passwordErrors[field] = message;
+        focusField(fieldIds[field]);
+      } else {
+        passwordFormError.value = message;
+      }
     } finally {
-      passwordLoading.value = false;
+      savingPassword.value = false;
     }
-  };
+  }
+
+  const sectionClass = 'grid gap-3 py-6 md:grid-cols-[13rem_minmax(0,1fr)] md:gap-8';
 </script>
 
 <template>
-  <main id="main" class="p-4 max-w-5xl mx-auto focus:outline-none">
-    <h1 class="text-xl font-bold mb-4 text-fg">Profile</h1>
-    <div v-if="loading" class="text-muted">Loading...</div>
-    <div v-else-if="error" class="text-danger">{{ error }}</div>
-    <div v-else class="grid grid-cols-1 md:grid-cols-2 gap-6">
-      <!-- Left panel: Profile data -->
-      <div class="space-y-6">
-        <!-- Base information -->
-        <div class="bg-surface border border-line shadow-sm rounded-lg p-4">
-          <h2 class="text-lg font-semibold mb-3 text-fg">Profile data</h2>
-          <p class="mb-2 text-fg-secondary">
-            <strong class="text-fg">ID:</strong> <span class="font-mono">{{ profile.id }}</span>
-          </p>
-          <p class="mb-2 text-fg-secondary">
-            <strong class="text-fg">Name:</strong> {{ profile.name }}
-          </p>
-          <p class="mb-2 text-fg-secondary">
-            <strong class="text-fg">Email:</strong> {{ profile.email }}
-          </p>
-        </div>
-      </div>
+  <main
+    id="main"
+    class="mx-auto w-full max-w-4xl px-4 pb-12 pt-6 focus:outline-none sm:px-6 lg:pt-8"
+  >
+    <header class="pb-2">
+      <h1 class="text-xl font-semibold tracking-tight text-fg">Profile</h1>
+      <p class="mt-1 text-sm text-muted">Your account, the name it goes by and its password.</p>
+    </header>
 
-      <!-- Right content: Forms -->
-      <div class="space-y-6">
-        <!-- Edit name -->
-        <div class="bg-surface border border-line shadow-sm rounded-lg p-4">
-          <h2 class="text-lg font-semibold mb-3 text-fg">Update name</h2>
-          <form @submit.prevent="updateName" class="space-y-3">
-            <div>
-              <label for="name" class="block text-sm font-medium text-fg-secondary">Name</label>
-              <input
-                id="name"
-                v-model="nameForm.name"
-                type="text"
-                class="mt-1 block w-full px-3 py-2 border border-line-control bg-field text-fg rounded-md shadow-sm focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent"
-                required
-              />
-            </div>
-            <div>
-              <button
-                type="submit"
-                class="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-accent-fg bg-accent hover:bg-accent-hover focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-accent focus:ring-offset-surface"
-                :disabled="nameLoading"
-              >
-                {{ nameLoading ? 'In progress...' : 'Update name' }}
-              </button>
-            </div>
-            <div v-if="nameSuccess" class="text-success text-sm">Name successfully updated</div>
-          </form>
-        </div>
+    <BaseEmptyState
+      v-if="failed"
+      data-profile-state="error"
+      role="alert"
+      tone="danger"
+      :icon="CircleAlert"
+      title="Couldn't load your profile"
+      :description="loadError"
+      class="mt-6 rounded-lg border border-line bg-surface"
+    >
+      <BaseButton variant="secondary" size="sm" @click="account.load()">Try again</BaseButton>
+    </BaseEmptyState>
 
-        <!-- Change password -->
-        <div class="bg-surface border border-line shadow-sm rounded-lg p-4">
-          <h2 class="text-lg font-semibold mb-3 text-fg">Change password</h2>
-          <form @submit.prevent="updatePassword" class="space-y-3">
-            <div>
-              <label for="current-password" class="block text-sm font-medium text-fg-secondary"
-                >Current password</label
-              >
-              <input
-                id="current-password"
-                v-model="passwordForm.currentPassword"
-                type="password"
-                class="mt-1 block w-full px-3 py-2 border border-line-control bg-field text-fg rounded-md shadow-sm focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent"
-                required
-              />
-            </div>
-            <div>
-              <label for="new-password" class="block text-sm font-medium text-fg-secondary"
-                >New password</label
-              >
-              <input
-                id="new-password"
-                v-model="passwordForm.newPassword"
-                type="password"
-                class="mt-1 block w-full px-3 py-2 border border-line-control bg-field text-fg rounded-md shadow-sm focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent"
-                required
-              />
-            </div>
-            <div>
-              <label for="confirm-password" class="block text-sm font-medium text-fg-secondary"
-                >Confirm new password</label
-              >
-              <input
-                id="confirm-password"
-                v-model="passwordForm.confirmPassword"
-                type="password"
-                class="mt-1 block w-full px-3 py-2 border border-line-control bg-field text-fg rounded-md shadow-sm focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent"
-                required
-              />
-            </div>
-            <div v-if="passwordsDoNotMatch" class="text-danger text-sm">
-              Passwords do not match!
-            </div>
-            <div>
-              <button
-                type="submit"
-                class="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-accent-fg bg-accent hover:bg-accent-hover focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-accent focus:ring-offset-surface"
-                :disabled="passwordLoading"
-              >
-                {{ passwordLoading ? 'In progress...' : 'Change password' }}
-              </button>
-            </div>
-            <div v-if="passwordSuccess" class="text-success text-sm">
-              Password successfully changed
-            </div>
-          </form>
+    <!-- Loading: the sections' frames, with placeholders where the values go -->
+    <div v-else-if="!user" data-profile-state="loading">
+      <p class="sr-only" role="status">Loading your profile…</p>
+      <div
+        v-for="n in 3"
+        :key="n"
+        :class="[sectionClass, n > 1 && 'border-t border-line']"
+        aria-hidden="true"
+      >
+        <div class="space-y-2">
+          <BaseSkeleton class="h-4 w-24" />
+          <BaseSkeleton class="h-3 w-40" />
+        </div>
+        <div class="space-y-3 rounded-lg border border-line bg-surface p-4 shadow-sm">
+          <BaseSkeleton class="h-4 w-1/3" />
+          <BaseSkeleton class="h-10 w-full" />
         </div>
       </div>
     </div>
+
+    <div v-else class="divide-y divide-line">
+      <section :class="sectionClass" aria-labelledby="profile-account">
+        <div>
+          <h2 id="profile-account" class="text-sm font-semibold text-fg">Account</h2>
+          <p class="mt-1 text-sm text-muted">Who you are signed in as.</p>
+        </div>
+        <BaseCard>
+          <div class="flex items-center gap-3">
+            <span
+              class="flex h-11 w-11 flex-none items-center justify-center rounded-full border border-line-strong bg-raised text-sm font-semibold text-fg-secondary"
+              aria-hidden="true"
+            >
+              {{ initialsOf(user) }}
+            </span>
+            <div class="min-w-0">
+              <p
+                data-profile-name
+                class="truncate font-medium"
+                :class="user.name ? 'text-fg' : 'text-muted'"
+              >
+                {{ user.name || 'No name yet' }}
+              </p>
+              <p class="truncate text-sm text-muted">{{ user.email }}</p>
+            </div>
+          </div>
+          <dl
+            class="mt-4 grid gap-x-6 gap-y-3 border-t border-line pt-4 text-sm sm:grid-cols-[8rem_minmax(0,1fr)]"
+          >
+            <dt class="text-muted">Email</dt>
+            <dd class="min-w-0">
+              <span class="break-all text-fg">{{ user.email }}</span>
+              <p class="mt-0.5 text-xs text-subtle">Your Torque app uploads with this address.</p>
+            </dd>
+            <dt class="text-muted">Account ID</dt>
+            <dd class="select-all font-mono text-fg-secondary">{{ user.id }}</dd>
+          </dl>
+        </BaseCard>
+      </section>
+
+      <section :class="sectionClass" aria-labelledby="profile-name-heading">
+        <div>
+          <h2 id="profile-name-heading" class="text-sm font-semibold text-fg">Name</h2>
+          <p class="mt-1 text-sm text-muted">Shown in the account menu.</p>
+        </div>
+        <BaseCard>
+          <form class="space-y-4" novalidate @submit.prevent="saveName">
+            <BaseAlert v-if="nameFormError" tone="danger">{{ nameFormError }}</BaseAlert>
+            <BaseInput
+              id="profile-name"
+              v-model="name"
+              label="Your name"
+              autocomplete="name"
+              hint="Leave it empty to go by your email."
+              :error="nameError"
+              @update:model-value="onNameInput"
+            />
+            <div class="flex justify-end">
+              <BaseButton type="submit" :loading="savingName" :disabled="!nameChanged">
+                Save name
+              </BaseButton>
+            </div>
+          </form>
+        </BaseCard>
+      </section>
+
+      <section :class="sectionClass" aria-labelledby="profile-password-heading">
+        <div>
+          <h2 id="profile-password-heading" class="text-sm font-semibold text-fg">Password</h2>
+          <p class="mt-1 text-sm text-muted">You stay signed in on this device.</p>
+        </div>
+        <BaseCard>
+          <form class="space-y-4" novalidate @submit.prevent="changePassword">
+            <BaseAlert v-if="passwordFormError" tone="danger">{{ passwordFormError }}</BaseAlert>
+            <!-- for password managers: whose password this is -->
+            <input
+              type="email"
+              autocomplete="username"
+              :value="user.email"
+              hidden
+              readonly
+              tabindex="-1"
+              aria-hidden="true"
+            />
+            <BasePasswordInput
+              :id="fieldIds.current"
+              v-model="password.current"
+              label="Current password"
+              autocomplete="current-password"
+              :error="passwordErrors.current"
+              @update:model-value="onPasswordInput('current')"
+            />
+            <BasePasswordInput
+              :id="fieldIds.next"
+              v-model="password.next"
+              label="New password"
+              autocomplete="new-password"
+              :hint="`At least ${PASSWORD_MIN} characters.`"
+              :error="passwordErrors.next"
+              @update:model-value="onPasswordInput('next')"
+            />
+            <BasePasswordInput
+              :id="fieldIds.confirm"
+              v-model="password.confirm"
+              label="Confirm new password"
+              autocomplete="new-password"
+              :error="passwordErrors.confirm"
+              @update:model-value="onPasswordInput('confirm')"
+            />
+            <div class="flex justify-end">
+              <BaseButton type="submit" :loading="savingPassword">Change password</BaseButton>
+            </div>
+          </form>
+        </BaseCard>
+      </section>
+
+      <section :class="sectionClass" aria-labelledby="profile-session-heading">
+        <div>
+          <h2 id="profile-session-heading" class="text-sm font-semibold text-fg">Session</h2>
+          <p class="mt-1 text-sm text-muted">On this device.</p>
+        </div>
+        <BaseCard>
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <p class="min-w-0 flex-1 text-sm text-fg-secondary">
+              It renews itself while you use gorque, and ends after a while without use.
+            </p>
+            <BaseButton variant="secondary" :icon="LogOut" @click="emit('logout')">
+              Sign out
+            </BaseButton>
+          </div>
+        </BaseCard>
+      </section>
+    </div>
   </main>
 </template>
-
-<style scoped></style>
