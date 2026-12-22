@@ -44,6 +44,10 @@
   const routesError = ref('');
   const routeId = ref(null);
 
+  // The routes' figures for the list rows (8.2); the list works without them.
+  const stats = ref(null);
+  const statsState = ref('loading'); // loading | ready | error
+
   const routes = computed(() => toRoutes(sessions.value));
   // The page steps through them (earlier / later route).
   watch(routes, (list) => emit('routes-changed', list), { immediate: true });
@@ -79,9 +83,24 @@
     }
   }
 
+  async function loadStats(id) {
+    statsState.value = 'loading';
+    stats.value = null;
+    try {
+      const data = await api.getSessionStats(id);
+      if (vehicleId.value !== id) return;
+      stats.value = data?.stats || {};
+      statsState.value = 'ready';
+    } catch {
+      if (vehicleId.value !== id) return;
+      statsState.value = 'error';
+    }
+  }
+
   async function loadRoutes(id, { wantedRoute = null } = {}) {
     routesState.value = 'loading';
     sessions.value = [];
+    loadStats(id); // alongside: the list shows without them
     try {
       const data = await api.getSessions(id);
       if (vehicleId.value !== id) return; // the vehicle changed meanwhile
@@ -209,8 +228,11 @@
         v-else-if="routesState === 'ready'"
         :routes="routes"
         :selected-id="routeId"
+        :stats="stats"
+        :stats-state="statsState"
         class="min-h-0 flex-1"
         @select="selectRoute($event, { push: true })"
+        @retry-stats="loadStats(vehicleId)"
       />
     </template>
   </section>

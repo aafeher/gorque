@@ -109,3 +109,62 @@ export function groupByDay(routes) {
   }
   return groups;
 }
+
+// The route list's figures (8.2) come from the server (GET /session/stats), worked out as
+// routeStats.js works them out for the route on show.
+const oneDecimal = new Intl.NumberFormat('en-US', {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+});
+const wholeNumber = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
+
+// The speed every sparkline of a vehicle is drawn against, so a slow drive looks slow next
+// to a fast one: its fastest slice, rounded up to 10 km/h, at least 60.
+export function sparklineTop(statsById) {
+  let top = 0;
+  for (const stats of Object.values(statsById || {})) {
+    for (const v of stats?.speedProfile || []) if (v !== null && v > top) top = v;
+  }
+  return Math.max(60, Math.ceil(top / 10) * 10);
+}
+
+// SVG paths of a speed profile in a 100 × 20 box: the line, and the area under it. Slices
+// without readings break the line. null when there is nothing to draw.
+export function sparklinePaths(profile, top) {
+  if (!profile?.length || !(top > 0)) return null;
+  const step = profile.length > 1 ? 100 / (profile.length - 1) : 0;
+  const x = (i) => (i * step).toFixed(1);
+  const y = (v) => (19 - (Math.min(Math.max(v, 0), top) / top) * 17).toFixed(1);
+  const lines = [];
+  const areas = [];
+  let segment = [];
+  const close = () => {
+    if (!segment.length) return;
+    const line = segment.map((i, n) => `${n ? 'L' : 'M'}${x(i)} ${y(profile[i])}`).join(' ');
+    lines.push(line);
+    areas.push(`${line} L${x(segment[segment.length - 1])} 20 L${x(segment[0])} 20 Z`);
+    segment = [];
+  };
+  profile.forEach((v, i) => (v === null || v === undefined ? close() : segment.push(i)));
+  close();
+  return lines.length ? { line: lines.join(' '), area: areas.join(' ') } : null;
+}
+
+// What a row shows besides its times: { distance, detail, spoken, sparkline }. stats is the
+// route's figures, or nothing while they load or when they couldn't be.
+export function routeFigures(route, stats, top) {
+  // "0.0 km" (a car that stood, a single upload) says nothing: left out.
+  const km =
+    stats?.distanceKm !== null && stats?.distanceKm !== undefined
+      ? oneDecimal.format(stats.distanceKm)
+      : '';
+  const distance = km && km !== '0.0' ? `${km} km` : '';
+  const avg =
+    stats?.avgKmh !== null && stats?.avgKmh !== undefined ? wholeNumber.format(stats.avgKmh) : '';
+  return {
+    distance,
+    detail: [route.duration, avg && `avg ${avg} km/h`].filter(Boolean).join(' · '),
+    spoken: [route.spoken, distance, avg && `average ${avg} km/h`].filter(Boolean).join(', '),
+    sparkline: sparklinePaths(stats?.speedProfile, top),
+  };
+}

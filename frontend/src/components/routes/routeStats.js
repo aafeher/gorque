@@ -2,6 +2,10 @@
 // loads (GET /data: { data: { "<ISO time>": { kff1006: 47.09, kd: 52, … } } }). Plain
 // functions, no Vue, so they can be tested on their own. The UI is English for now.
 //
+// The server works the same figures out for the route list (backend/models/route_stats.go,
+// GET /session/stats): a change to a rule here belongs there too, with its method number
+// raised, so the list and the header keep agreeing (e2e/statscheck.mjs compares them).
+//
 // Torque names its values by PID; standard OBD ones are sent without a leading zero ("kd"),
 // so the zero-padded spelling ("k0d") is read too.
 const KEYS = {

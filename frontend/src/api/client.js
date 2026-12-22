@@ -111,6 +111,8 @@ export const api = {
   getConfiguration: () => request('/configuration'),
   getDevices: () => request('/device'),
   getSessions: (deviceId) => request('/session', { query: { 'device-id': deviceId } }),
+  // Distance, duration, speeds and a speed profile of every route of a vehicle (8.1).
+  getSessionStats: (deviceId) => request('/session/stats', { query: { 'device-id': deviceId } }),
   getSessionData: (deviceId, sessionId) =>
     request('/data', { query: { 'device-id': deviceId, 'session-id': sessionId } }),
 };
