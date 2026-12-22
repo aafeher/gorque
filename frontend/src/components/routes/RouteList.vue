@@ -2,13 +2,14 @@
   // Search box and the routes grouped by day. Keyboard: "/" focuses the search; in the
   // search, Down goes to the first result, Enter opens it, Escape clears; in the list the
   // arrow keys, Home and End move, Enter or Space opens. The list is one Tab stop.
-  // Each row (8.2): the times and the distance; under them the duration, the average speed
-  // and the route's speed over time, all drawn against the vehicle's fastest stretch.
+  // Each row (RouteRow, 8.2): the times and the distance; under them the duration, the
+  // average speed and the route's speed over time, all drawn against the vehicle's fastest
+  // stretch.
   import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
   import { useI18n } from 'vue-i18n';
   import { Search, X } from '@lucide/vue';
   import BaseButton from '../ui/BaseButton.vue';
-  import BaseSkeleton from '../ui/BaseSkeleton.vue';
+  import RouteRow from './RouteRow.vue';
   import { filterRoutes, groupByDay, routeFigures, sparklineTop } from './routeFormat';
 
   const props = defineProps({
@@ -185,84 +186,14 @@
         </h3>
         <ul class="space-y-0.5">
           <li v-for="route in group.routes" :key="route.id">
-            <button
-              type="button"
-              :data-route-id="route.id"
-              :aria-label="figures[route.id].spoken"
+            <RouteRow
+              :route="route"
+              :figures="figures[route.id]"
+              :selected="route.id === selectedId"
+              :loading="statsState === 'loading'"
               :tabindex="route.id === tabStopId ? 0 : -1"
-              :aria-current="route.id === selectedId ? 'true' : undefined"
-              class="flex w-full flex-col gap-1 rounded border px-3 py-[9px] text-left transition-colors focus-visible:outline-offset-0"
-              :class="
-                route.id === selectedId
-                  ? 'border-line-strong bg-raised'
-                  : 'border-transparent hover:bg-raised'
-              "
               @click="select(route)"
-            >
-              <span class="flex w-full items-center gap-2">
-                <span
-                  v-if="route.id === selectedId"
-                  class="h-2 w-2 flex-none rounded-full bg-accent"
-                  aria-hidden="true"
-                />
-                <span
-                  class="flex-1 font-mono text-sm"
-                  :class="
-                    route.id === selectedId
-                      ? 'font-semibold text-fg'
-                      : route.short
-                        ? 'text-subtle'
-                        : 'font-medium text-fg-secondary'
-                  "
-                >
-                  {{ route.range }}
-                </span>
-                <BaseSkeleton v-if="statsState === 'loading'" class="h-3 w-12" />
-                <span
-                  v-else-if="figures[route.id].distance"
-                  data-route-distance
-                  class="font-mono text-[13px]"
-                  :class="
-                    route.id === selectedId ? 'font-semibold text-accent' : 'text-fg-secondary'
-                  "
-                >
-                  {{ figures[route.id].distance }}
-                </span>
-              </span>
-              <span class="flex min-h-[18px] w-full items-center gap-2.5">
-                <span
-                  data-route-detail
-                  class="whitespace-nowrap text-xs"
-                  :class="route.id === selectedId ? 'text-muted' : 'text-subtle'"
-                >
-                  {{ figures[route.id].detail }}
-                </span>
-                <BaseSkeleton v-if="statsState === 'loading'" class="h-2 min-w-[40px] flex-1" />
-                <svg
-                  v-else-if="figures[route.id].sparkline"
-                  data-route-sparkline
-                  viewBox="0 0 100 20"
-                  preserveAspectRatio="none"
-                  class="h-[18px] min-w-[40px] flex-1"
-                  :class="route.id === selectedId ? 'text-accent' : 'text-subtle'"
-                  aria-hidden="true"
-                >
-                  <path
-                    :d="figures[route.id].sparkline.area"
-                    fill="currentColor"
-                    :fill-opacity="route.id === selectedId ? 0.18 : 0.1"
-                  />
-                  <path
-                    :d="figures[route.id].sparkline.line"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.25"
-                    stroke-linejoin="round"
-                    vector-effect="non-scaling-stroke"
-                  />
-                </svg>
-              </span>
-            </button>
+            />
           </li>
         </ul>
       </div>

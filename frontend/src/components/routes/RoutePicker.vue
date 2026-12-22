@@ -1,7 +1,8 @@
 <script setup>
   // Vehicle picker and route list in one panel. Loads the vehicles and the chosen vehicle's
   // routes, and keeps the choice in the URL (?vehicle=…&route=…), so a reload or a shared
-  // link opens the same route. Picking a route adds a history entry, so Back returns to
+  // link opens the same route. Without a vehicle in the URL, the one shown last (here or on
+  // the vehicles page) comes first. Picking a route adds a history entry, so Back returns to
   // the route before. With autoSelect (wide screens) the newest route opens when none is
   // named; on a phone the list comes first.
   import { computed, onMounted, ref, watch } from 'vue';
@@ -71,7 +72,8 @@
       vehiclesState.value = 'ready';
       index.putVehicles(vehicles.value);
       const wanted = vehicles.value.find((v) => v.DeviceID === route.query.vehicle);
-      const first = wanted || vehicles.value[0];
+      const last = vehicles.value.find((v) => v.DeviceID === index.currentVehicle);
+      const first = wanted || last || vehicles.value[0];
       // A link to a vehicle that isn't (any more) in this account: say so, show the first.
       if (route.query.vehicle && !wanted) {
         const name = first?.ProfileName;
@@ -98,6 +100,7 @@
       if (vehicleId.value !== id) return;
       stats.value = data?.stats || {};
       statsState.value = 'ready';
+      index.putStats(id, stats.value);
     } catch {
       if (vehicleId.value !== id) return;
       statsState.value = 'error';

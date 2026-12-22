@@ -48,7 +48,7 @@
 
     <template #default="{ close }">
       <p class="px-3 pb-1 pt-1.5 text-xs font-medium text-subtle" aria-hidden="true">
-        {{ vehicles.length === 1 ? '1 vehicle' : `${vehicles.length} vehicles` }}
+        {{ t('vehicle.count', vehicles.length) }}
       </p>
       <button
         v-for="vehicle in vehicles"

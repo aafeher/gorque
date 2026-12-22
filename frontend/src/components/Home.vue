@@ -1,8 +1,8 @@
 <script setup>
   // The dashboard: the vehicle and route list on the left; on the right the selected
-  // route's header, summary tiles, map and charts one under the other, and the vehicle's
-  // details. On a phone the list and the route are two screens: picking a route opens it,
-  // "Routes" goes back to the list.
+  // route's header, summary tiles, map and charts one under the other. The vehicle's
+  // details are on the vehicles page (10.1), a click on its name away. On a phone the list
+  // and the route are two screens: picking a route opens it, "Routes" goes back to the list.
   import { computed, ref, watch } from 'vue';
   import { useI18n } from 'vue-i18n';
   import { setPageTitle } from '@/composables/usePageTitle';
@@ -10,6 +10,7 @@
   import { useChartStore } from '@/stores/chartStore';
   import { useRoute, useRouter } from 'vue-router';
   import { Route as RouteIcon } from '@lucide/vue';
+  import { useBackToList } from '@/composables/useBackToList';
   import { useMediaQuery } from '@/composables/useMediaQuery';
   import BaseEmptyState from './ui/BaseEmptyState.vue';
   import BaseProgress from './ui/BaseProgress.vue';
@@ -17,7 +18,6 @@
   import RoutePicker from './routes/RoutePicker.vue';
   import RouteHeader from './routes/RouteHeader.vue';
   import RouteSummary from './routes/RouteSummary.vue';
-  import VehicleDetails from './routes/VehicleDetails.vue';
   import DataMap from './DataMap.vue';
   import DataChart from './DataChart.vue';
 
@@ -61,14 +61,8 @@
     if (item) router.push({ query: { ...route.query, route: item.id } });
   };
 
-  // Phone: back to the list. When the list is the page before, step back in history, so
-  // Forward opens the route again; otherwise (a shared link) go to the list.
-  const backToRoutes = () => {
-    const previous = router.options.history.state?.back;
-    const [path, search = ''] = typeof previous === 'string' ? previous.split('?') : [];
-    if (path === route.path && !new URLSearchParams(search).get('route')) router.back();
-    else router.push({ query: { ...route.query, route: undefined } });
-  };
+  // Phone: back to the list (in history when it is the page before).
+  const backToRoutes = useBackToList('route');
 
   // Where the page scrolls on the way between list and route: the router's scrollBehavior.
 
@@ -144,6 +138,7 @@
         <template v-if="currentItem">
           <RouteHeader
             :vehicle-name="selectedDevice?.ProfileName || ''"
+            :vehicle-id="selectedDeviceId"
             :item="currentItem"
             :earlier="earlierItem"
             :later="laterItem"
@@ -187,8 +182,6 @@
           :title="routeItems.length ? t('route.pick') : t('route.none')"
           :description="routeItems.length ? t('route.pickText') : t('route.noneText')"
         />
-
-        <VehicleDetails v-if="selectedDevice" :device="selectedDevice" />
       </div>
     </main>
   </div>

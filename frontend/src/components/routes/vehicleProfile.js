@@ -37,6 +37,11 @@ const date = (value) => {
   return Number.isNaN(d.getTime()) || d.getFullYear() < 2000 ? null : d;
 };
 
+// When the vehicle last uploaded, or null if it never did.
+export function lastUploadOf(device) {
+  return date(device?.LastSeen);
+}
+
 export function formatDay(d) {
   return day.format(d);
 }

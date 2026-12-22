@@ -4,6 +4,7 @@ import Login from '../components/Login.vue';
 import Register from '../components/Register.vue';
 import Home from '../components/Home.vue';
 import Profile from '../components/Profile.vue';
+import Vehicles from '../components/Vehicles.vue';
 import NotFound from '../components/NotFound.vue';
 import { authToken } from '@/api/client';
 import { setPageTitle } from '@/composables/usePageTitle';
@@ -27,6 +28,13 @@ const routes = [
     path: '/',
     name: 'home',
     component: Home,
+    meta: { requiresAuth: true },
+  },
+  // Names its own title too (the vehicle on show).
+  {
+    path: '/vehicles',
+    name: 'vehicles',
+    component: Vehicles,
     meta: { requiresAuth: true },
   },
   {
@@ -60,6 +68,10 @@ const router = createRouter({
     // Dashboard on a phone: a route opened from the list starts at the top.
     if (!from.query.route && to.query.route && !window.matchMedia('(min-width: 1024px)').matches) {
       return { top: 0 };
+    }
+    // Vehicles on a phone: a vehicle opened from the list starts at the top too.
+    if (!from.query.vehicle && to.query.vehicle && to.path === '/vehicles') {
+      if (!window.matchMedia('(min-width: 1024px)').matches) return { top: 0 };
     }
     // Another route or vehicle on a wide screen: stay where you are.
     return false;

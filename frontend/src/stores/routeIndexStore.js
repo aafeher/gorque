@@ -3,9 +3,10 @@ import { computed, ref } from 'vue';
 import { api } from '@/api/client';
 import { toRoutes } from '@/components/routes/routeFormat';
 
-// Every vehicle and route of the account, for the command palette (7.2), and the routes
-// opened lately. The route picker hands over what it loads, so on the dashboard the
-// palette needs no request of its own; elsewhere it loads them when it opens. Cleared on
+// Every vehicle and route of the account, for the command palette (7.2) and the vehicles
+// page (10.1), the routes' figures (GET /session/stats) for that page, and the routes
+// opened lately. The route picker hands over what it loads, so after the dashboard the
+// others need no request of their own; elsewhere they load what they need. Cleared on
 // signing out, so the next account starts empty.
 const RECENT_KEY = 'recentRoutes';
 const RECENT_MAX = 6;
@@ -30,6 +31,10 @@ export const useRouteIndexStore = defineStore('routeIndex', () => {
   const routesOf = computed(() =>
     Object.fromEntries(Object.entries(sessionsOf.value).map(([id, list]) => [id, toRoutes(list)]))
   );
+  // vehicle id -> the figures of its routes by route id, and how getting them goes
+  // (loading | ready | error). Figures already there stay on show while newer ones load.
+  const statsOf = ref({});
+  const statsState = ref({});
   const state = ref('idle'); // idle | loading | ready | error
   const error = ref(null);
   // The vehicle the dashboard shows (or showed last).
@@ -37,9 +42,12 @@ export const useRouteIndexStore = defineStore('routeIndex', () => {
   const recent = ref(readRecent()); // [{ vehicle, route }], newest first
 
   // When each list came (epoch ms).
-  let at = { vehicles: 0, routes: {} };
+  let at = { vehicles: 0, routes: {}, stats: {} };
   const fresh = (time) => Date.now() - (time || 0) <= FRESH_MS;
   let loading = null;
+  let statsLoading = {};
+  // Raised on signing out: an answer for the account before is dropped.
+  let generation = 0;
 
   function putVehicles(list) {
     vehicles.value = list || [];
@@ -48,6 +56,11 @@ export const useRouteIndexStore = defineStore('routeIndex', () => {
   function putRoutes(vehicleId, sessions) {
     sessionsOf.value = { ...sessionsOf.value, [vehicleId]: sessions };
     at.routes[vehicleId] = Date.now();
+  }
+  function putStats(vehicleId, stats) {
+    statsOf.value = { ...statsOf.value, [vehicleId]: stats || {} };
+    statsState.value = { ...statsState.value, [vehicleId]: 'ready' };
+    at.stats[vehicleId] = Date.now();
   }
   function setCurrentVehicle(id) {
     currentVehicle.value = id;
@@ -65,24 +78,52 @@ export const useRouteIndexStore = defineStore('routeIndex', () => {
     }
     state.value = 'loading';
     error.value = null;
+    const own = generation;
     loading = (async () => {
       try {
-        if (needVehicles) putVehicles((await api.getDevices())?.devices);
+        if (needVehicles) {
+          const list = (await api.getDevices())?.devices;
+          if (own !== generation) return;
+          putVehicles(list);
+        }
         await Promise.all(
           needRoutes().map(async (v) => {
             const data = await api.getSessions(v.DeviceID);
-            putRoutes(v.DeviceID, data?.sessions || []);
+            if (own === generation) putRoutes(v.DeviceID, data?.sessions || []);
           })
         );
-        state.value = 'ready';
+        if (own === generation) state.value = 'ready';
       } catch (err) {
+        if (own !== generation) return;
         error.value = err;
         state.value = 'error';
       } finally {
-        loading = null;
+        if (own === generation) loading = null;
       }
     })();
     return loading;
+  }
+
+  // The figures of one vehicle's routes, unless fresh ones are there.
+  function loadStats(vehicleId, { force = false } = {}) {
+    if (statsLoading[vehicleId]) return statsLoading[vehicleId];
+    if (!force && statsOf.value[vehicleId] && fresh(at.stats[vehicleId])) {
+      return Promise.resolve();
+    }
+    statsState.value = { ...statsState.value, [vehicleId]: 'loading' };
+    const own = generation;
+    const request = (async () => {
+      try {
+        const data = await api.getSessionStats(vehicleId);
+        if (own === generation) putStats(vehicleId, data?.stats);
+      } catch {
+        if (own === generation) statsState.value = { ...statsState.value, [vehicleId]: 'error' };
+      } finally {
+        if (own === generation) delete statsLoading[vehicleId];
+      }
+    })();
+    statsLoading[vehicleId] = request;
+    return request;
   }
 
   // A route was opened: first in the recent list.
@@ -97,27 +138,36 @@ export const useRouteIndexStore = defineStore('routeIndex', () => {
   }
 
   function reset() {
+    generation += 1;
+    loading = null;
+    statsLoading = {};
     vehicles.value = null;
     sessionsOf.value = {};
+    statsOf.value = {};
+    statsState.value = {};
     state.value = 'idle';
     error.value = null;
     currentVehicle.value = null;
     recent.value = [];
-    at = { vehicles: 0, routes: {} };
+    at = { vehicles: 0, routes: {}, stats: {} };
     localStorage.removeItem(RECENT_KEY);
   }
 
   return {
     vehicles,
     routesOf,
+    statsOf,
+    statsState,
     state,
     error,
     currentVehicle,
     recent,
     putVehicles,
     putRoutes,
+    putStats,
     setCurrentVehicle,
     load,
+    loadStats,
     visit,
     reset,
   };

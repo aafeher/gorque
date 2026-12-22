@@ -121,6 +121,7 @@
         run: () => router.push(to),
       });
     page('dashboard', '/', LayoutDashboard);
+    page('vehicles', '/vehicles', Car);
     page('profile', '/profile', UserRound);
 
     for (const theme of themes) {

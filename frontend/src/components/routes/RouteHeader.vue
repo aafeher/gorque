@@ -1,11 +1,13 @@
 <script setup>
   // Title of the selected route ("Sat, Jun 21, 2025 · 12:44 – 13:18") under the vehicle name,
-  // with buttons to step to the earlier or the later route.
+  // with buttons to step to the earlier or the later route. The name leads to the vehicle's
+  // page (its Torque profile and totals).
   import { useI18n } from 'vue-i18n';
   import { ArrowLeft, ChevronLeft, ChevronRight } from '@lucide/vue';
 
   defineProps({
     vehicleName: { type: String, default: '' },
+    vehicleId: { type: String, default: null },
     // A row of toRoutes(): { id, dayLabel, range, spoken }.
     item: { type: Object, required: true },
     earlier: { type: Object, default: null },
@@ -31,7 +33,16 @@
         <ArrowLeft class="h-4 w-4" aria-hidden="true" />
         {{ t('route.header.back') }}
       </button>
-      <p v-if="vehicleName" class="truncate text-xs text-muted">{{ vehicleName }}</p>
+      <p v-if="vehicleName" class="truncate text-xs text-muted">
+        <router-link
+          v-if="vehicleId"
+          :to="{ path: '/vehicles', query: { vehicle: vehicleId } }"
+          data-vehicle-link
+          class="rounded hover:text-fg hover:underline"
+          >{{ vehicleName }}</router-link
+        >
+        <template v-else>{{ vehicleName }}</template>
+      </p>
       <!-- On small screens the time range goes on a line of its own. -->
       <!-- A new route: the title fades in (7.2). -->
       <h1 :key="item.id" class="gq-enter mt-1 text-xl font-semibold tracking-tight text-fg">
