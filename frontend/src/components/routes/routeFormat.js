@@ -1,11 +1,21 @@
 // Grouping, labels and search for the route list. Plain functions, no Vue, so they can be
-// tested on their own. Times are shown in the browser's time zone; the UI is English for now.
+// tested on their own. Times are shown in the browser's time zone, numbers and dates in the
+// language on show (i18n/locale.js).
+import { dateFormat, numberFormat } from '../../i18n/locale.js';
 
-const timeFormat = new Intl.DateTimeFormat('en-GB', {
+const timeFormat = dateFormat({
   hour: '2-digit',
   minute: '2-digit',
   hourCycle: 'h23',
 });
+const shortDay = dateFormat({ weekday: 'short', month: 'short', day: 'numeric' });
+const shortDayYear = dateFormat({
+  weekday: 'short',
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+});
+const longDay = dateFormat({ weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
 
 // YYYY-MM-DD of the local day, used as the group key.
 export function dayKey(date) {
@@ -21,12 +31,7 @@ export function dayLabel(date, now = new Date()) {
   if (key === dayKey(now)) return 'Today';
   const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
   if (key === dayKey(yesterday)) return 'Yesterday';
-  return date.toLocaleDateString('en-US', {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    year: date.getFullYear() === now.getFullYear() ? undefined : 'numeric',
-  });
+  return (date.getFullYear() === now.getFullYear() ? shortDay : shortDayYear).format(date);
 }
 
 // "12:44 – 13:18"; a route that ends on a later day gets "+1".
@@ -63,12 +68,7 @@ export function toRoutes(sessions, now = new Date()) {
       const range = timeRange(start, end);
       const duration = end ? formatDuration(end - start) : '';
       const label = dayLabel(start, now);
-      const longDay = start.toLocaleDateString('en-US', {
-        weekday: 'long',
-        month: 'long',
-        day: 'numeric',
-        year: 'numeric',
-      });
+      const longDate = longDay.format(start);
       // Read out as one phrase: "Sat, Jun 21, 2025, 12:44 to 13:18, 33 min".
       const spoken = [label, range.replace(' – ', ' to '), duration].filter(Boolean).join(', ');
       return {
@@ -82,7 +82,7 @@ export function toRoutes(sessions, now = new Date()) {
         duration,
         // Under a minute: usually a single upload, hardly a drive. Shown dimmed.
         short: !end || end - start < 60000,
-        searchText: [dayKey(start), label, longDay, range, duration].join(' ').toLowerCase(),
+        searchText: [dayKey(start), label, longDate, range, duration].join(' ').toLowerCase(),
       };
     })
     .sort((a, b) => b.start - a.start);
@@ -112,11 +112,8 @@ export function groupByDay(routes) {
 
 // The route list's figures (8.2) come from the server (GET /session/stats), worked out as
 // routeStats.js works them out for the route on show.
-const oneDecimal = new Intl.NumberFormat('en-US', {
-  minimumFractionDigits: 1,
-  maximumFractionDigits: 1,
-});
-const wholeNumber = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
+const oneDecimal = numberFormat({ minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const wholeNumber = numberFormat({ maximumFractionDigits: 0 });
 
 // The speed every sparkline of a vehicle is drawn against, so a slow drive looks slow next
 // to a fast one: its fastest slice, rounded up to 10 km/h, at least 60.
@@ -153,12 +150,10 @@ export function sparklinePaths(profile, top) {
 // What a row shows besides its times: { distance, detail, spoken, sparkline }. stats is the
 // route's figures, or nothing while they load or when they couldn't be.
 export function routeFigures(route, stats, top) {
-  // "0.0 km" (a car that stood, a single upload) says nothing: left out.
-  const km =
-    stats?.distanceKm !== null && stats?.distanceKm !== undefined
-      ? oneDecimal.format(stats.distanceKm)
-      : '';
-  const distance = km && km !== '0.0' ? `${km} km` : '';
+  // Under 0.05 km it would read "0.0 km" ("0,0 km"): a car that stood or a single upload
+  // says nothing, so it is left out. Decided on the number, not the words of a language.
+  const km = stats?.distanceKm;
+  const distance = typeof km === 'number' && km >= 0.05 ? `${oneDecimal.format(km)} km` : '';
   const avg =
     stats?.avgKmh !== null && stats?.avgKmh !== undefined ? wholeNumber.format(stats.avgKmh) : '';
   return {

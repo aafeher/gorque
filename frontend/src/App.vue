@@ -2,6 +2,7 @@
   import { computed, ref, onMounted, onUnmounted, watch } from 'vue';
   import { useRoute, useRouter } from 'vue-router';
   import { storeToRefs } from 'pinia';
+  import { useI18n } from 'vue-i18n';
   import { setLucideProps } from '@lucide/vue';
   import { ApiError, api, authToken, onSessionExpired } from '@/api/client';
   import { describeError } from '@/api/errors';
@@ -10,6 +11,7 @@
   import { useRouteIndexStore } from '@/stores/routeIndexStore';
   import { useAccountStore } from '@/stores/accountStore';
   import { useCommandPalette } from '@/composables/useCommandPalette';
+  import { dateFormat } from '@/i18n/locale';
   import AppRail from './components/shell/AppRail.vue';
   import CommandPalette from './components/shell/CommandPalette.vue';
   import AppTabBar from './components/shell/AppTabBar.vue';
@@ -36,6 +38,7 @@
 
   const router = useRouter();
   const route = useRoute();
+  const { t } = useI18n();
   const token = ref(authToken.get());
   // Sign in and sign up bring their own full-screen layout. Until the first route is
   // resolved nothing is matched yet; show no bars then either, so none flash.
@@ -83,7 +86,7 @@
   // A few minutes before the token runs out: if the app is in use, a new token without a
   // word; if not, an offer to stay signed in, which any input then takes up. At the end, out.
   const toasts = useToastStore();
-  const clock = new Intl.DateTimeFormat('en-GB', {
+  const clock = dateFormat({
     hour: '2-digit',
     minute: '2-digit',
     hourCycle: 'h23',
@@ -239,7 +242,7 @@
       href="#main"
       class="sr-only z-[100] rounded border border-line-strong bg-surface px-3 py-2 text-sm font-medium text-fg shadow-lg focus:not-sr-only focus:fixed focus:left-3 focus:top-3"
       @click.prevent="skipToContent"
-      >Skip to content</a
+      >{{ t('shell.skip') }}</a
     >
     <AppRail v-if="token && !bare" :user="user" class="hidden md:flex" @logout="logout" />
     <div class="flex min-w-0 flex-1 flex-col">

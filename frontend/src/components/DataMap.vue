@@ -3,6 +3,7 @@
   import { LoaderCircle, Map as MapIcon, MapPinOff } from '@lucide/vue';
   import { useMapStore } from '@/stores/mapStore';
   import { useTheme } from '@/composables/useTheme';
+  import { dateFormat } from '@/i18n/locale';
   import {
     DIMMED,
     RANGE,
@@ -308,7 +309,7 @@
 
   // The shared cursor (6.2): where the car was at the moment picked on a chart or here, with
   // the time and the speed the route is coloured by.
-  const clockSeconds = new Intl.DateTimeFormat('en-GB', {
+  const clockSeconds = dateFormat({
     hour: '2-digit',
     minute: '2-digit',
     second: '2-digit',
@@ -408,7 +409,7 @@
     return best;
   }
 
-  const clock = new Intl.DateTimeFormat('en-GB', {
+  const clock = dateFormat({
     hour: '2-digit',
     minute: '2-digit',
     hourCycle: 'h23',

@@ -1,11 +1,12 @@
 <script setup>
   import { computed, nextTick, reactive, ref } from 'vue';
   import { useRoute, useRouter } from 'vue-router';
+  import { useI18n } from 'vue-i18n';
   import { Lock, Mail } from '@lucide/vue';
   import { api, authToken } from '@/api/client';
   import { safeRedirect } from '@/api/session';
   import AuthLayout from './auth/AuthLayout.vue';
-  import { checkEmail, checkPassword, describeAuthError } from './auth/authForm';
+  import { authText, checkEmail, checkPassword, describeAuthError } from './auth/authForm';
   import BaseAlert from './ui/BaseAlert.vue';
   import BaseButton from './ui/BaseButton.vue';
   import BaseCheckbox from './ui/BaseCheckbox.vue';
@@ -15,6 +16,8 @@
   const emit = defineEmits(['authenticated']);
   const router = useRouter();
   const route = useRoute();
+  const { t, te } = useI18n();
+  const say = (message) => authText(t, te, message);
 
   const email = ref('');
   const password = ref('');
@@ -65,48 +68,50 @@
   <AuthLayout>
     <form class="flex flex-col gap-4" novalidate @submit.prevent="signIn">
       <div>
-        <h1 class="text-2xl font-semibold tracking-tight text-fg">Sign in</h1>
-        <p class="mt-1.5 text-muted">Welcome back. Use the account your Torque app uploads to.</p>
+        <h1 class="text-2xl font-semibold tracking-tight text-fg">{{ t('auth.signIn.title') }}</h1>
+        <p class="mt-1.5 text-muted">{{ t('auth.signIn.lead') }}</p>
       </div>
 
-      <BaseAlert v-if="formError" tone="danger">{{ formError }}</BaseAlert>
+      <BaseAlert v-if="formError" tone="danger">{{ say(formError) }}</BaseAlert>
       <BaseAlert v-else-if="registered" tone="success">
-        Account created. Sign in to continue.
+        {{ t('auth.signIn.registered') }}
       </BaseAlert>
       <BaseAlert v-else-if="expired" tone="info" data-expired>
-        Your session has expired. Sign in again to continue where you were.
+        {{ t('auth.signIn.expired') }}
       </BaseAlert>
 
       <BaseInput
         :id="fieldIds.email"
         v-model="email"
         type="email"
-        label="Email"
+        :label="t('auth.email')"
         size="lg"
         :icon="Mail"
         autocomplete="email"
         required
-        :error="errors.email"
+        :error="say(errors.email)"
         @update:model-value="errors.email = ''"
       />
       <BasePasswordInput
         :id="fieldIds.password"
         v-model="password"
-        label="Password"
+        :label="t('auth.password')"
         size="lg"
         :icon="Lock"
         autocomplete="current-password"
         required
-        :error="errors.password"
+        :error="say(errors.password)"
         @update:model-value="errors.password = ''"
       />
-      <BaseCheckbox v-model="keepSignedIn">Keep me signed in on this device</BaseCheckbox>
+      <BaseCheckbox v-model="keepSignedIn">{{ t('auth.signIn.keep') }}</BaseCheckbox>
 
-      <BaseButton type="submit" size="lg" block :loading="loading">Sign in</BaseButton>
+      <BaseButton type="submit" size="lg" block :loading="loading">
+        {{ t('auth.signIn.submit') }}
+      </BaseButton>
       <p class="text-center text-sm text-muted">
-        No account yet?
+        {{ t('auth.signIn.noAccount') }}
         <router-link to="/register" class="font-medium text-accent hover:text-accent-hover">
-          Create one
+          {{ t('auth.signIn.create') }}
         </router-link>
       </p>
     </form>

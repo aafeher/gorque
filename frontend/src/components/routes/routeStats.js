@@ -1,11 +1,13 @@
 // Summary figures of one route, worked out in the browser from the records the map already
 // loads (GET /data: { data: { "<ISO time>": { kff1006: 47.09, kd: 52, … } } }). Plain
-// functions, no Vue, so they can be tested on their own. The UI is English for now.
+// functions, no Vue, so they can be tested on their own. Numbers and times are written in
+// the language on show (i18n/locale.js); the words are English until 9.2.
 //
 // The server works the same figures out for the route list (backend/models/route_stats.go,
 // GET /session/stats): a change to a rule here belongs there too, with its method number
 // raised, so the list and the header keep agreeing (e2e/statscheck.mjs compares them).
-//
+import { dateFormat, numberFormat } from '../../i18n/locale.js';
+
 // Torque names its values by PID; standard OBD ones are sent without a leading zero ("kd"),
 // so the zero-padded spelling ("k0d") is read too.
 const KEYS = {
@@ -179,16 +181,13 @@ export function summarizeRoute(data, session = null) {
   };
 }
 
-const clock = new Intl.DateTimeFormat('en-GB', {
+const clock = dateFormat({
   hour: '2-digit',
   minute: '2-digit',
   hourCycle: 'h23',
 });
 const fixed = (digits) =>
-  new Intl.NumberFormat('en-US', {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  });
+  numberFormat({ minimumFractionDigits: digits, maximumFractionDigits: digits });
 const one = fixed(1);
 const whole = fixed(0);
 const two = fixed(2);

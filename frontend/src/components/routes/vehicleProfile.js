@@ -1,6 +1,8 @@
 // The vehicle profile Torque Pro uploads (Profile* fields of GET /device), as labelled,
 // grouped values with units. Bookkeeping fields (ID, UserID, Version, UpdatedAt, User) are
-// left out. Plain functions, no Vue; the UI is English for now.
+// left out. Plain functions, no Vue. Numbers and dates are written in the language on show
+// (i18n/locale.js); the words are English until 9.2.
+import { dateFormat, numberFormat } from '../../i18n/locale.js';
 
 // Torque's fuel type codes. 0 is petrol (the demo car); 1 is taken to be diesel, as in
 // Torque's list; any other code is shown as it is.
@@ -12,14 +14,14 @@ export function fuelTypeName(code) {
 }
 
 const number = (digits) =>
-  new Intl.NumberFormat('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  numberFormat({ minimumFractionDigits: digits, maximumFractionDigits: digits });
 const one = number(1);
 // 50 L, but 52.5 L.
-const upToOne = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 });
+const upToOne = numberFormat({ maximumFractionDigits: 1 });
 const two = number(2);
 const whole = number(0);
-const day = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-const time = new Intl.DateTimeFormat('en-GB', {
+const day = dateFormat({ month: 'short', day: 'numeric', year: 'numeric' });
+const time = dateFormat({
   hour: '2-digit',
   minute: '2-digit',
   hourCycle: 'h23',

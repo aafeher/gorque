@@ -1,3 +1,4 @@
+import { watch } from 'vue';
 import { createRouter, createWebHistory } from 'vue-router';
 import Login from '../components/Login.vue';
 import Register from '../components/Register.vue';
@@ -6,19 +7,21 @@ import Profile from '../components/Profile.vue';
 import NotFound from '../components/NotFound.vue';
 import { authToken } from '@/api/client';
 import { setPageTitle } from '@/composables/usePageTitle';
+import { t } from '@/i18n';
+import { locale } from '@/i18n/locale';
 
 const routes = [
   // layout 'auth': full-screen pages without the app's bars.
-  // title: the tab's title; the dashboard sets its own (the route on show).
+  // title: the key of the tab's title (page.*); the dashboard sets its own (the route on show).
   {
     path: '/login',
     component: Login,
-    meta: { requiresGuest: true, layout: 'auth', title: 'Sign in' },
+    meta: { requiresGuest: true, layout: 'auth', title: 'page.signIn' },
   },
   {
     path: '/register',
     component: Register,
-    meta: { requiresGuest: true, layout: 'auth', title: 'Create account' },
+    meta: { requiresGuest: true, layout: 'auth', title: 'page.register' },
   },
   {
     path: '/',
@@ -30,7 +33,7 @@ const routes = [
     path: '/profile',
     name: 'profile',
     component: Profile,
-    meta: { requiresAuth: true, title: 'Profile' },
+    meta: { requiresAuth: true, title: 'page.profile' },
   },
 ];
 
@@ -43,7 +46,7 @@ routes.push({
   path: '/:pathMatch(.*)*',
   name: 'not-found',
   component: NotFound,
-  meta: { title: 'Page not found' },
+  meta: { title: 'page.notFound' },
 });
 
 const router = createRouter({
@@ -77,7 +80,12 @@ router.beforeEach((to, from, next) => {
 });
 
 router.afterEach((to) => {
-  if (to.meta.title) setPageTitle(to.meta.title);
+  if (to.meta.title) setPageTitle(t(to.meta.title));
+});
+// A new language: the title of the page on show too.
+watch(locale, () => {
+  const { title } = router.currentRoute.value.meta;
+  if (title) setPageTitle(t(title));
 });
 
 export default router;

@@ -6,13 +6,20 @@
   import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
   import { useRoute } from 'vue-router';
 
-  defineProps({
+  const props = defineProps({
     // Accessible name of the menu.
     label: { type: String, required: true },
     // right: beside the rail, growing upwards from the trigger's bottom edge; down: under it.
     placement: { type: String, default: 'down', validator: (v) => ['right', 'down'].includes(v) },
     // Width and offset of the panel, e.g. 'w-64 ml-[22px]'.
     panelClass: { type: String, default: '' },
+    // The item focused on opening: the checked one (a menu of choices, like the theme) or the
+    // first (a menu of actions with a choice among them, like the account's language).
+    initialFocus: {
+      type: String,
+      default: 'checked',
+      validator: (v) => ['checked', 'first'].includes(v),
+    },
   });
 
   const open = ref(false);
@@ -27,7 +34,10 @@
     open.value = true;
     await nextTick();
     const list = items();
-    (list.find((item) => item.getAttribute('aria-checked') === 'true') || list[0])?.focus();
+    const checked =
+      props.initialFocus === 'checked' &&
+      list.find((item) => item.getAttribute('aria-checked') === 'true');
+    (checked || list[0])?.focus();
   }
 
   function close({ focusTrigger = false } = {}) {

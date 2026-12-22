@@ -2,6 +2,7 @@
   // The theme switch: a menu with Light, Dark and System. In the rail the trigger is a rail
   // item with a tooltip; in the top bar it is a plain icon button.
   import { computed } from 'vue';
+  import { useI18n } from 'vue-i18n';
   import { Check, Monitor, Moon, Sun } from '@lucide/vue';
   import { useTheme } from '@/composables/useTheme';
   import BaseMenu from '../ui/BaseMenu.vue';
@@ -12,14 +13,17 @@
   });
 
   const { mode, systemDark, setMode } = useTheme();
+  const { t } = useI18n();
 
   const options = [
-    { value: 'light', label: 'Light', icon: Sun },
-    { value: 'dark', label: 'Dark', icon: Moon },
-    { value: 'system', label: 'System', icon: Monitor },
+    { value: 'light', icon: Sun },
+    { value: 'dark', icon: Moon },
+    { value: 'system', icon: Monitor },
   ];
   const current = computed(() => options.find((o) => o.value === mode.value) || options[1]);
-  const triggerLabel = computed(() => `Theme: ${current.value.label}`);
+  const triggerLabel = computed(() =>
+    t('theme.current', { mode: t(`theme.${current.value.value}`) })
+  );
 
   function choose(value, close) {
     setMode(value);
@@ -29,7 +33,7 @@
 
 <template>
   <BaseMenu
-    label="Theme"
+    :label="t('theme.label')"
     :placement="placement"
     :panel-class="placement === 'right' ? 'w-48 ml-[18px]' : 'w-48'"
   >
@@ -53,7 +57,9 @@
     </template>
 
     <template #default="{ close }">
-      <p class="px-3 pb-1 pt-1.5 text-xs font-medium text-subtle" aria-hidden="true">Theme</p>
+      <p class="px-3 pb-1 pt-1.5 text-xs font-medium text-subtle" aria-hidden="true">
+        {{ t('theme.label') }}
+      </p>
       <button
         v-for="option in options"
         :key="option.value"
@@ -66,9 +72,9 @@
       >
         <component :is="option.icon" class="h-4 w-4" aria-hidden="true" />
         <span class="flex-1">
-          {{ option.label }}
+          {{ t(`theme.${option.value}`) }}
           <span v-if="option.value === 'system'" class="text-subtle">
-            · {{ systemDark ? 'dark' : 'light' }}
+            · {{ t(`theme.systemNow.${systemDark ? 'dark' : 'light'}`) }}
           </span>
         </span>
         <Check v-if="mode === option.value" class="h-4 w-4 text-accent" aria-hidden="true" />

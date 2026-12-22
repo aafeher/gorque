@@ -1,26 +1,18 @@
 <script setup>
   // Split screen for signing in and signing up (R12): what gorque does on the left, the
   // form on the right. On small screens a short intro (logo and headline) stacks above it.
+  import { useI18n } from 'vue-i18n';
   import { ArrowUp, ChartLine, Map as MapIcon } from '@lucide/vue';
+  import LanguageSwitch from '../shell/LanguageSwitch.vue';
   import ThemeMenu from '../shell/ThemeMenu.vue';
   import RouteArt from './RouteArt.vue';
 
+  const { t } = useI18n();
+
   const features = [
-    {
-      icon: ArrowUp,
-      title: 'Live upload from Torque',
-      text: 'Point the Torque app at your server; routes arrive while you drive.',
-    },
-    {
-      icon: MapIcon,
-      title: 'Speed-colored routes',
-      text: 'Replay any trip on the map with the car following the cursor.',
-    },
-    {
-      icon: ChartLine,
-      title: 'Your own chart layout',
-      text: 'Combine or split any OBD metrics and save layouts.',
-    },
+    { id: 'upload', icon: ArrowUp },
+    { id: 'map', icon: MapIcon },
+    { id: 'charts', icon: ChartLine },
   ];
 
   const dotGrid = {
@@ -31,13 +23,15 @@
 
 <template>
   <div class="relative flex min-h-screen flex-col lg:flex-row">
-    <!-- One theme switch for the page: top right of the form side on wide screens, of the intro on small ones. -->
-    <div class="absolute right-4 top-4 z-10 lg:right-10 lg:top-8">
+    <!-- Language and theme for the page (R12): top right of the form side on wide screens,
+         of the intro on small ones. -->
+    <div class="absolute right-4 top-4 z-10 flex items-center gap-2 lg:right-10 lg:top-8">
+      <LanguageSwitch />
       <ThemeMenu placement="down" />
     </div>
 
     <section
-      aria-label="About gorque"
+      :aria-label="t('auth.about')"
       class="relative overflow-hidden border-b border-line bg-rail px-6 py-5 lg:flex lg:min-h-screen lg:flex-[1.18_1_0%] lg:flex-col lg:justify-between lg:border-b-0 lg:border-r lg:px-10 lg:py-8"
       :style="dotGrid"
     >
@@ -64,21 +58,26 @@
       </router-link>
 
       <div class="relative mt-8 flex max-w-[520px] flex-col gap-5 lg:mt-0 lg:gap-[22px]">
-        <p
+        <i18n-t
+          keypath="auth.headline"
+          tag="p"
+          scope="global"
           class="text-[26px] font-semibold leading-[1.15] tracking-[-0.02em] text-fg lg:text-[34px]"
         >
-          Every drive, <span class="text-accent">logged</span> and replayable.
-        </p>
+          <template #logged>
+            <span class="text-accent">{{ t('auth.logged') }}</span>
+          </template>
+        </i18n-t>
         <ul class="hidden flex-col gap-[22px] sm:flex">
-          <li v-for="feature in features" :key="feature.title" class="flex items-start gap-3">
+          <li v-for="feature in features" :key="feature.id" class="flex items-start gap-3">
             <span
               class="flex h-9 w-9 flex-none items-center justify-center rounded border border-line-strong bg-surface text-accent"
             >
               <component :is="feature.icon" class="h-[18px] w-[18px]" aria-hidden="true" />
             </span>
             <div>
-              <p class="font-semibold text-fg">{{ feature.title }}</p>
-              <p class="text-[13px] text-muted">{{ feature.text }}</p>
+              <p class="font-semibold text-fg">{{ t(`auth.features.${feature.id}.title`) }}</p>
+              <p class="text-[13px] text-muted">{{ t(`auth.features.${feature.id}.text`) }}</p>
             </div>
           </li>
         </ul>
@@ -92,7 +91,7 @@
         </div>
       </div>
       <p class="mt-10 text-center font-mono text-xs text-subtle">
-        gorque · self-hosted Torque telemetry
+        {{ t('auth.footer') }}
       </p>
     </main>
   </div>

@@ -1,5 +1,7 @@
 // ApexCharts options built from the design tokens (src/assets/tokens.css), so the charts
-// share the app's colours and type and follow a theme change.
+// share the app's colours and type and follow a theme change, and in the language on show
+// (i18n/locale.js), so they follow a language change too.
+import { dateFormat, locale, numberFormat } from '../../i18n/locale.js';
 
 // Series colours, in this fixed order: slot n is the chart's nth metric. The order was
 // checked for colour-blind separation of neighbours in both themes; a metric past the
@@ -36,13 +38,10 @@ export function readChartPalette(root = document.documentElement) {
 export const seriesColor = (palette, index) => palette.series[index] ?? palette.faint;
 
 const groupedNumber = (fraction) =>
-  new Intl.NumberFormat('en-GB', { maximumFractionDigits: fraction, minimumFractionDigits: 0 });
+  numberFormat({ maximumFractionDigits: fraction, minimumFractionDigits: 0 });
 const tickNumber = groupedNumber(3);
-// en-US: "12K" (en-GB writes "12k").
-const compactNumber = new Intl.NumberFormat('en-US', {
-  notation: 'compact',
-  maximumFractionDigits: 1,
-});
+// "12K"; in Hungarian "12 E" (ezer).
+const compactNumber = numberFormat({ notation: 'compact', maximumFractionDigits: 1 });
 const valueNumbers = [groupedNumber(2), groupedNumber(1), groupedNumber(0)];
 
 // An axis tick: a round number without floating-point noise (0.30000000000000004 → 0.3),
@@ -67,7 +66,7 @@ export function sharedUnit(series) {
   return units.size === 1 ? [...units][0] : '';
 }
 
-const clock = new Intl.DateTimeFormat('en-GB', {
+const clock = dateFormat({
   hour: '2-digit',
   minute: '2-digit',
   second: '2-digit',
@@ -81,6 +80,47 @@ export function readingsByTime(series) {
   return series.map((s) => new Map(s.data.filter((p) => p.y !== null).map((p) => [p.x, p.y])));
 }
 
+// ApexCharts' own words for dates, made from the browser's Intl: its hu.json starts the week
+// on Monday where ApexCharts counts from Sunday, and spells some months its own way. The
+// toolbar's titles stay English until 9.2.
+const TOOLBAR = {
+  exportToSVG: 'Download SVG',
+  exportToPNG: 'Download PNG',
+  exportToCSV: 'Download CSV',
+  menu: 'Menu',
+  selection: 'Selection',
+  selectionZoom: 'Selection Zoom',
+  zoomIn: 'Zoom In',
+  zoomOut: 'Zoom Out',
+  pan: 'Panning',
+  reset: 'Reset Zoom',
+};
+const monthLong = dateFormat({ month: 'long' });
+const monthShort = dateFormat({ month: 'short' });
+const dayLong = dateFormat({ weekday: 'long' });
+const dayShort = dateFormat({ weekday: 'short' });
+const apexLocales = {};
+function apexLocale(code) {
+  if (apexLocales[code]) return apexLocales[code];
+  const months = Array.from({ length: 12 }, (_, m) => new Date(2023, m, 1));
+  const days = Array.from({ length: 7 }, (_, d) => new Date(2023, 0, 1 + d)); // Sun 1 Jan 2023
+  return (apexLocales[code] = {
+    name: code,
+    options: {
+      months: months.map((d) => monthLong.format(d)),
+      shortMonths: months.map((d) => monthShort.format(d)),
+      days: days.map((d) => dayLong.format(d)),
+      shortDays: days.map((d) => dayShort.format(d)),
+      toolbar: TOOLBAR,
+    },
+  });
+}
+// The axis' day and month labels in each language's order: "22 Jun", "jún. 22.".
+const DATE_LABELS = {
+  en: { year: 'yyyy', month: 'MMM yyyy', day: 'dd MMM' },
+  hu: { year: 'yyyy.', month: 'yyyy. MMM', day: 'MMM dd.' },
+};
+
 /**
  * The ApexCharts options for one chart: chart is { series: [{ name, unit, data }] }.
  * The cursor (a line, a dot on each metric and the readings) is not ApexCharts': ChartPanel
@@ -88,6 +128,8 @@ export function readingsByTime(series) {
  */
 export function chartOptions({ chart, palette, isDark }) {
   const unit = sharedUnit(chart.series);
+  // Read here, so a computed holding these options makes them again for a new language.
+  const code = locale.value;
   const axisText = { colors: palette.subtle, fontFamily: palette.mono, fontSize: '11px' };
 
   return {
@@ -97,6 +139,8 @@ export function chartOptions({ chart, palette, isDark }) {
       fontFamily: palette.sans,
       foreColor: palette.subtle,
       parentHeightOffset: 0,
+      locales: [apexLocale(code)],
+      defaultLocale: code,
       animations: { enabled: false },
       toolbar: {
         show: true,
@@ -152,9 +196,7 @@ export function chartOptions({ chart, palette, isDark }) {
       labels: {
         datetimeUTC: false,
         datetimeFormatter: {
-          year: 'yyyy',
-          month: 'MMM yyyy',
-          day: 'dd MMM',
+          ...DATE_LABELS[code],
           hour: 'HH:mm',
           minute: 'HH:mm',
           second: 'HH:mm:ss',

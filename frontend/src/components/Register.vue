@@ -1,10 +1,17 @@
 <script setup>
   import { nextTick, reactive, ref } from 'vue';
   import { useRouter } from 'vue-router';
+  import { useI18n } from 'vue-i18n';
   import { Lock, Mail } from '@lucide/vue';
   import { api, authToken } from '@/api/client';
   import AuthLayout from './auth/AuthLayout.vue';
-  import { PASSWORD_MIN, checkEmail, checkPassword, describeAuthError } from './auth/authForm';
+  import {
+    PASSWORD_MIN,
+    authText,
+    checkEmail,
+    checkPassword,
+    describeAuthError,
+  } from './auth/authForm';
   import BaseAlert from './ui/BaseAlert.vue';
   import BaseButton from './ui/BaseButton.vue';
   import BaseInput from './ui/BaseInput.vue';
@@ -12,6 +19,8 @@
 
   const emit = defineEmits(['authenticated']);
   const router = useRouter();
+  const { t, te } = useI18n();
+  const say = (message) => authText(t, te, message);
 
   const email = ref('');
   const password = ref('');
@@ -66,44 +75,46 @@
   <AuthLayout>
     <form class="flex flex-col gap-4" novalidate @submit.prevent="createAccount">
       <div>
-        <h1 class="text-2xl font-semibold tracking-tight text-fg">Create account</h1>
-        <p class="mt-1.5 text-muted">
-          Use the email your Torque app will upload with; you can add a name later.
-        </p>
+        <h1 class="text-2xl font-semibold tracking-tight text-fg">
+          {{ t('auth.register.title') }}
+        </h1>
+        <p class="mt-1.5 text-muted">{{ t('auth.register.lead') }}</p>
       </div>
 
-      <BaseAlert v-if="formError" tone="danger">{{ formError }}</BaseAlert>
+      <BaseAlert v-if="formError" tone="danger">{{ say(formError) }}</BaseAlert>
 
       <BaseInput
         :id="fieldIds.email"
         v-model="email"
         type="email"
-        label="Email"
+        :label="t('auth.email')"
         size="lg"
         :icon="Mail"
         autocomplete="email"
         required
-        :error="errors.email"
+        :error="say(errors.email)"
         @update:model-value="errors.email = ''"
       />
       <BasePasswordInput
         :id="fieldIds.password"
         v-model="password"
-        label="Password"
+        :label="t('auth.password')"
         size="lg"
         :icon="Lock"
         autocomplete="new-password"
         required
-        :hint="`At least ${PASSWORD_MIN} characters.`"
-        :error="errors.password"
+        :hint="t('auth.register.hint', { min: PASSWORD_MIN })"
+        :error="say(errors.password)"
         @update:model-value="errors.password = ''"
       />
 
-      <BaseButton type="submit" size="lg" block :loading="loading">Create account</BaseButton>
+      <BaseButton type="submit" size="lg" block :loading="loading">
+        {{ t('auth.register.submit') }}
+      </BaseButton>
       <p class="text-center text-sm text-muted">
-        Already have an account?
+        {{ t('auth.register.haveAccount') }}
         <router-link to="/login" class="font-medium text-accent hover:text-accent-hover">
-          Sign in
+          {{ t('auth.register.signIn') }}
         </router-link>
       </p>
     </form>

@@ -1,12 +1,13 @@
 import { formatDuration } from './routeFormat.js';
+import { numberFormat } from '../../i18n/locale.js';
 
 // The context under each summary tile (8.3, design R6): the route next to the ones before
 // it. One bar per route, the current one last; under them the average of those routes.
 // Plain functions, no Vue, so they can be tested on their own.
 export const CONTEXT_SIZE = 10;
 
-const one = new Intl.NumberFormat('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const whole = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
+const one = numberFormat({ minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const whole = numberFormat({ maximumFractionDigits: 0 });
 
 // Each tile's figure in the route figures (GET /session/stats) and how it is written.
 const TILE_FIGURES = {
