@@ -18,9 +18,11 @@
 </script>
 
 <template>
+  <!-- z-40: its menus and tooltips open over the route list column (sticky too, later in the
+       page, so on top otherwise); under the full-screen map, toasts and the palette. -->
   <nav
     aria-label="Main"
-    class="sticky top-0 flex h-screen w-16 shrink-0 flex-col items-center gap-1.5 border-r border-line bg-rail py-3.5"
+    class="sticky top-0 z-40 flex h-screen w-16 shrink-0 flex-col items-center gap-1.5 border-r border-line bg-rail py-3.5"
   >
     <!-- custom: the logo never gets aria-current, only the Dashboard item does -->
     <router-link v-slot="{ href, navigate }" to="/" custom>
