@@ -31,7 +31,7 @@
   import ReplayBar from '@/components/map/ReplayBar.vue';
   import BaseEmptyState from '@/components/ui/BaseEmptyState.vue';
   import BaseProgress from '@/components/ui/BaseProgress.vue';
-  import { loadMaplibre } from '@/components/map/maplibre';
+  import { loadMaplibreAfterPaint } from '@/components/map/maplibre';
   import '@/assets/map.css';
 
   const props = defineProps({
@@ -96,9 +96,10 @@
   const noWebGL = ref(false);
   // MapLibre, which comes in a chunk of its own (13.1), alongside the route's records:
   // 'ready', 'failed' (the chunk didn't load), or null while it loads.
+  // Asked for once the page has painted (13.2b).
   let maplibregl = null;
   const lib = ref(null);
-  loadMaplibre().then(
+  loadMaplibreAfterPaint().then(
     (loaded) => {
       maplibregl = loaded;
       lib.value = 'ready';

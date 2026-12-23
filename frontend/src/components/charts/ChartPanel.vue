@@ -32,6 +32,18 @@
     onError: (error, retry, fail, attempts) => (attempts <= 2 ? retry() : fail()),
   });
 
+  // A plot is drawn once its panel comes near the screen (13.2b): drawing one holds the page
+  // up for a while, and on a phone all three are below the fold as the page opens. The chunk
+  // comes when the browser is idle meanwhile, so a scroll down doesn't wait for it.
+  const NEAR = '200px 0px';
+  let chunkAsked = false;
+  function askForChunkWhenIdle() {
+    if (chunkAsked) return;
+    chunkAsked = true;
+    const idle = window.requestIdleCallback || ((callback) => setTimeout(callback, 1000));
+    idle(() => import('vue3-apexcharts').catch(() => {}), { timeout: 4000 });
+  }
+
   const props = defineProps({
     // { id, series: [{ key, name, unit, data }] }: a panel of the chart store's panelSeries
     chart: { type: Object, required: true },
@@ -138,12 +150,27 @@
   }
   const onResetZoom = () => rangeStore.clear();
   let resizeObserver = null;
+  const near = ref(typeof IntersectionObserver === 'undefined');
+  let nearObserver = null;
   onMounted(() => {
     resizeObserver = new ResizeObserver(() => requestAnimationFrame(readScale));
     resizeObserver.observe(area.value);
+    if (near.value) return;
+    askForChunkWhenIdle();
+    nearObserver = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        near.value = true;
+        nearObserver.disconnect();
+        nearObserver = null;
+      },
+      { rootMargin: NEAR }
+    );
+    nearObserver.observe(area.value);
   });
   onBeforeUnmount(() => {
     resizeObserver?.disconnect();
+    nearObserver?.disconnect();
     cancelAnimationFrame(frame);
     cancelAnimationFrame(panFrame);
     cursor.hide(pointerSource.value);
@@ -356,6 +383,7 @@
         {{ t('chart.noneHasReading') }}
       </p>
       <VueApexCharts
+        v-if="near"
         ref="plot"
         width="100%"
         height="100%"

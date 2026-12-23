@@ -42,5 +42,21 @@ export function loadMaplibre() {
   return loading;
 }
 
+// The same, once the page has painted (13.2b): its words come first, and the library (a
+// quarter of a megabyte) doesn't share the connection with what they need. In a tab not on
+// show (no frames) a moment later.
+export function loadMaplibreAfterPaint() {
+  if (lib) return Promise.resolve(lib);
+  return new Promise((resolve) => {
+    const go = () => {
+      clearTimeout(fallback);
+      setTimeout(resolve);
+    };
+    const fallback = setTimeout(go, 500);
+    // The frame after next: by then the one with the page in it is on screen.
+    requestAnimationFrame(() => requestAnimationFrame(go));
+  }).then(loadMaplibre);
+}
+
 // MapLibre once it is in (null before): for what is only made once a map exists.
 export const maplibre = () => lib;

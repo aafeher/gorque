@@ -6,7 +6,7 @@
   import { computed, nextTick, onUnmounted, ref, shallowRef, watch } from 'vue';
   import { useI18n } from 'vue-i18n';
   import { LoaderCircle, Map as MapIcon, MapPinOff } from '@lucide/vue';
-  import { loadMaplibre } from '@/components/map/maplibre';
+  import { loadMaplibreAfterPaint } from '@/components/map/maplibre';
   import '@/assets/map.css';
   import { useTheme } from '@/composables/useTheme';
   import { useFullscreen } from '@/composables/useFullscreen';
@@ -43,9 +43,10 @@
   let mapLoaded = false;
   const noWebGL = ref(false);
   // MapLibre, in a chunk of its own (13.1): 'ready', 'failed', or null while it loads.
+  // Asked for once the page has painted.
   let maplibregl = null;
   const lib = ref(null);
-  loadMaplibre().then(
+  loadMaplibreAfterPaint().then(
     (loaded) => {
       maplibregl = loaded;
       lib.value = 'ready';
