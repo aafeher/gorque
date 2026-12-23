@@ -1,12 +1,13 @@
 <script setup>
   // Title of the selected route ("Sat, Jun 21, 2025 · 12:44 – 13:18") under the vehicle name,
-  // with buttons to step to the earlier or the later route, and "Compare" (R17), which puts
-  // it next to other routes. The name leads to the vehicle's page (its Torque profile and
-  // totals).
+  // with buttons to step to the earlier or the later route, "Compare" (R17), which puts it
+  // next to other routes, and "GPX", which saves its track for map apps. The name leads to
+  // the vehicle's page (its Torque profile and totals).
+  import { computed } from 'vue';
   import { useI18n } from 'vue-i18n';
-  import { Activity, ArrowLeft, ChevronLeft, ChevronRight } from '@lucide/vue';
+  import { Activity, ArrowLeft, ChevronLeft, ChevronRight, Download } from '@lucide/vue';
 
-  defineProps({
+  const props = defineProps({
     vehicleName: { type: String, default: '' },
     vehicleId: { type: String, default: null },
     // A row of toRoutes(): { id, dayLabel, range, spoken }.
@@ -15,12 +16,24 @@
     later: { type: Object, default: null },
     // Where "Compare" goes: the compare page with this route on it.
     compareTo: { type: Object, default: null },
+    // "GPX": 'ready', 'loading' (the track and its speeds on their way), 'none' (no GPS
+    // positions), or null for no button.
+    gpx: { type: String, default: null },
   });
-  // back: on a phone, return to the route list.
-  const emit = defineEmits(['go', 'back']);
+  // back: on a phone, return to the route list; gpx: save the track.
+  const emit = defineEmits(['go', 'back', 'gpx']);
   const { t } = useI18n();
+  const gpxTitle = computed(() =>
+    props.gpx === 'none'
+      ? t('route.header.gpxNone')
+      : props.gpx === 'loading'
+        ? t('route.header.gpxLoading')
+        : t('route.header.gpxTitle')
+  );
   const when = (row) => `${row.dayLabel} ${row.range}`;
 
+  const buttonClass =
+    'inline-flex h-10 items-center gap-2 rounded border border-line bg-surface px-2.5 text-sm font-medium text-fg-secondary transition-colors hover:bg-raised hover:text-fg disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-surface disabled:hover:text-fg-secondary max-sm:w-10 max-sm:justify-center max-sm:px-0 sm:px-3';
   const stepClass =
     'inline-flex h-10 w-10 items-center justify-center rounded border border-line bg-surface text-fg-secondary transition-colors hover:bg-raised hover:text-fg disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-surface';
 </script>
@@ -61,13 +74,26 @@
       <router-link
         v-if="compareTo"
         :to="compareTo"
-        class="inline-flex h-10 items-center gap-2 rounded border border-line bg-surface px-2.5 text-sm font-medium text-fg-secondary transition-colors hover:bg-raised hover:text-fg sm:px-3"
+        :class="buttonClass"
         :title="t('route.header.compareTitle')"
         data-compare-link
       >
         <Activity class="h-4 w-4" aria-hidden="true" />
         <span class="max-sm:sr-only">{{ t('route.header.compare') }}</span>
       </router-link>
+      <button
+        v-if="gpx"
+        type="button"
+        :class="buttonClass"
+        :disabled="gpx !== 'ready'"
+        :aria-label="t('route.header.gpx')"
+        :title="gpxTitle"
+        :data-gpx="gpx"
+        @click="emit('gpx')"
+      >
+        <Download class="h-4 w-4" aria-hidden="true" />
+        <span class="max-sm:sr-only">GPX</span>
+      </button>
       <nav :aria-label="t('route.header.nav')" class="flex items-center gap-2">
         <button
           type="button"

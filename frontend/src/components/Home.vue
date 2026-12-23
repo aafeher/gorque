@@ -10,6 +10,7 @@
   import { setPageTitle } from '@/composables/usePageTitle';
   import { useMapStore } from '@/stores/mapStore';
   import { useChartStore } from '@/stores/chartStore';
+  import { TRACK_KEYS, withReadings } from '@/stores/routeLoad';
   import { useRoute, useRouter } from 'vue-router';
   import { Route as RouteIcon } from '@lucide/vue';
   import { useBackToList } from '@/composables/useBackToList';
@@ -22,6 +23,7 @@
   import RouteHeader from './routes/RouteHeader.vue';
   import RouteSummary from './routes/RouteSummary.vue';
   import { similarRoutes } from './compare/compareRoutes';
+  import { gpxFileName, routeGpx, saveFile } from './routes/routeGpx';
   import DataMap from './DataMap.vue';
   import DataChart from './DataChart.vue';
 
@@ -78,6 +80,26 @@
     if (like) query.b = like.id;
     return { path: '/compare', query };
   });
+
+  // "GPX": once the track and its speeds are in; not without GPS positions.
+  const gpxState = computed(() => {
+    if (!currentItem.value) return null;
+    const shown =
+      mapStore.currentDeviceId === selectedDeviceId.value &&
+      mapStore.currentSessionId === selectedSessionId.value;
+    if (!shown || !mapStore.speedReady) return 'loading';
+    return withReadings(TRACK_KEYS, mapStore.counts).length === TRACK_KEYS.length
+      ? 'ready'
+      : 'none';
+  });
+  function saveGpx() {
+    if (gpxState.value !== 'ready') return;
+    const item = currentItem.value;
+    const vehicle = selectedDevice.value?.ProfileName || '';
+    const name = [vehicle, item.dayLabel, item.range].filter(Boolean).join(' · ');
+    const text = routeGpx(mapStore.summaryData || mapStore.dataMap.data, { name });
+    if (text) saveFile(gpxFileName(vehicle, item.start), text);
+  }
 
   // Phone: back to the list (in history when it is the page before).
   const backToRoutes = useBackToList('route');
@@ -166,7 +188,9 @@
             :earlier="earlierItem"
             :later="laterItem"
             :compare-to="compareTo"
+            :gpx="gpxState"
             @go="goToRoute"
+            @gpx="saveGpx"
             @back="backToRoutes"
           />
           <RouteLoadError v-if="routeError" :error="routeError" @retry="retryRoute" />
