@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import {
   FIRST_LAYOUT,
   PRESET_IDS,
@@ -57,6 +57,22 @@ export const useLayoutStore = defineStore('layout', () => {
     current.value === 'custom' ? custom.value : presetPanels(current.value)
   );
 
+  // The charts shown as a table (11.5), by id: for the visit, not part of the layout. Picking
+  // another layout shows its charts as charts; a chart taken off loses its choice.
+  const tables = ref(new Set());
+  function showTable(id, on) {
+    const next = new Set(tables.value);
+    if (on) next.add(id);
+    else next.delete(id);
+    tables.value = next;
+  }
+  watch(panels, (list) => {
+    const ids = new Set((list || []).map((panel) => panel.id));
+    if ([...tables.value].some((id) => !ids.has(id))) {
+      tables.value = new Set([...tables.value].filter((id) => ids.has(id)));
+    }
+  });
+
   function save() {
     try {
       storage()?.setItem(
@@ -70,11 +86,14 @@ export const useLayoutStore = defineStore('layout', () => {
 
   // A new route opens with the default layout.
   function openRoute() {
-    current.value = opening();
+    const next = opening();
+    if (next !== current.value) tables.value = new Set();
+    current.value = next;
   }
 
   function choose(id) {
     if (!usable(id)) return;
+    if (id !== current.value) tables.value = new Set();
     current.value = id;
     last.value = id;
     save();
@@ -119,6 +138,8 @@ export const useLayoutStore = defineStore('layout', () => {
     custom,
     panels,
     preference,
+    tables,
+    showTable,
     openRoute,
     choose,
     change,

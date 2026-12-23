@@ -194,6 +194,16 @@
       `[data-layout-panel="${id}"] ${compact.value ? '[data-chart-menu]' : '[data-grip]'}`
     );
   }
+  // A chart as a table or as a plot (11.5). From the phone's ⋯ menu the menu closes: the
+  // focus back on it, and the change said.
+  function showTable(id, on) {
+    layout.showTable(id, on);
+    if (!compact.value) return;
+    const n = layout.panels.findIndex((panel) => panel.id === id) + 1;
+    say(t(on ? 'chart.tableOn' : 'chart.tableOff', { n }));
+    focusLater(`[data-layout-panel="${id}"] [data-chart-menu]`);
+  }
+
   // "Add chart": an empty chart at the bottom, its "+ metric" open.
   const panelRefs = {};
   function addChart() {
@@ -344,7 +354,9 @@
           :palette="palette"
           :times="chartStore.times"
           :compact="compact"
+          :table="layout.tables.has(panel.id)"
           :drag="drag"
+          @table="(on) => showTable(panel.id, on)"
           @move="(key, to) => moveTo(key, to) && focusLater(chipButton(key))"
           @own="(key) => ownChart(key) && focusLater(chipButton(key))"
           @remove-metric="takeOff"

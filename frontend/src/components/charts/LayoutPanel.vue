@@ -1,14 +1,15 @@
 <script setup>
   // One chart of the layout (R9b), in a box: a header with its grip, its metrics' chips,
-  // "+ metric", its units and the buttons to split it or take it off (on a phone a ⋯ menu,
-  // with up and down in place of the grip), and under it the plot. While a metric is dragged
-  // the box shows whether it would take it.
+  // "+ metric", its units and the buttons to show it as a table (11.5), split it or take it
+  // off (on a phone a ⋯ menu, with up and down in place of the grip), and under it the plot
+  // or the table. While a metric is dragged the box shows whether it would take it.
   import { computed, ref } from 'vue';
   import { useI18n } from 'vue-i18n';
-  import { Ellipsis, GripVertical, MoveHorizontal, Trash } from '@lucide/vue';
+  import { Check, Ellipsis, GripVertical, MoveHorizontal, Table2, Trash } from '@lucide/vue';
   import BaseMenu from '../ui/BaseMenu.vue';
   import ChartPanel from './ChartPanel.vue';
   import PanelLoad from './PanelLoad.vue';
+  import PanelTable from './PanelTable.vue';
   import MetricChip from './MetricChip.vue';
   import MetricPicker from './MetricPicker.vue';
   import { seriesColor, unitGroups } from './chartTheme';
@@ -28,10 +29,21 @@
     palette: { type: Object, required: true },
     times: { type: Array, default: () => [] },
     compact: { type: Boolean, default: false },
+    // Shown as a table in place of the plot (11.5).
+    table: { type: Boolean, default: false },
     // The layout's drag (layoutDrag.js).
     drag: { type: Object, required: true },
   });
-  const emit = defineEmits(['move', 'own', 'remove-metric', 'add', 'split', 'remove', 'shift']);
+  const emit = defineEmits([
+    'move',
+    'own',
+    'remove-metric',
+    'add',
+    'split',
+    'remove',
+    'shift',
+    'table',
+  ]);
   const { t } = useI18n();
 
   const n = computed(() => props.index + 1);
@@ -197,6 +209,21 @@
           >{{ units }}</span
         >
         <button
+          v-if="panel.series.length"
+          type="button"
+          :class="[
+            iconButton,
+            table && 'border-accent/60 bg-accent/10 text-accent hover:text-accent',
+          ]"
+          :aria-pressed="table"
+          :aria-label="t('chart.asTable')"
+          :title="t('chart.asTable')"
+          data-table-toggle
+          @click="emit('table', !table)"
+        >
+          <Table2 class="h-4 w-4" aria-hidden="true" />
+        </button>
+        <button
           v-if="panel.series.length > 1"
           type="button"
           :class="iconButton"
@@ -218,7 +245,7 @@
           <Trash class="h-4 w-4" aria-hidden="true" />
         </button>
       </template>
-      <BaseMenu v-else :label="t('chart.options', { n })" panel-class="w-56">
+      <BaseMenu v-else :label="t('chart.options', { n })" panel-class="w-56" initial-focus="first">
         <template #trigger="{ attrs }">
           <button
             v-bind="attrs"
@@ -252,6 +279,18 @@
             {{ t('chart.moveDown') }}
           </button>
           <button
+            v-if="panel.series.length"
+            type="button"
+            role="menuitemcheckbox"
+            :aria-checked="table"
+            :class="[menuItem, 'items-center gap-2']"
+            data-table-toggle
+            @click="(close(), emit('table', !table))"
+          >
+            <span class="flex-1">{{ t('chart.asTable') }}</span>
+            <Check v-if="table" class="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+          </button>
+          <button
             v-if="panel.series.length > 1"
             type="button"
             role="menuitem"
@@ -278,6 +317,12 @@
       v-if="panel.series.length && panel.load && panel.load.state !== 'ready'"
       :load="panel.load"
       :label="names"
+    />
+    <PanelTable
+      v-else-if="panel.series.length && table"
+      :chart="panel"
+      :label="names"
+      :palette="palette"
     />
     <ChartPanel
       v-else-if="panel.series.length"
