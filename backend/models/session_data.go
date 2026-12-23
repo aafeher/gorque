@@ -190,12 +190,29 @@ func fieldCountsFlux(session *Session) string {
     |> sum()`
 }
 
-// GetFieldCounts tells how many readings of each field the route has, so a page can say how
-// much is still to come before it has the readings.
-func (session *Session) GetFieldCounts() (map[string]int64, error) {
-	result, err := DBInflux.QueryAPI(os.Getenv("INFLUX_ORG")).Query(context.Background(), fieldCountsFlux(session))
+// readingSpanFlux finds the first and the last reading of the route's window.
+func readingSpanFlux(session *Session) string {
+	from, to := session.DataWindow()
+	return `times = ` + sessionFilter(session, from.Format(time.RFC3339), to.Format(time.RFC3339)) + `
+    |> keep(columns: ["_time"])
+    |> group()
+union(tables: [times |> min(column: "_time"), times |> max(column: "_time")])`
+}
+
+// ReadingSpan is the time of a route's first and last reading.
+type ReadingSpan struct {
+	First time.Time
+	Last  time.Time
+}
+
+// GetFieldCounts tells how many readings of each field the route has and when the first and
+// the last of them are (nil without any), so a page can say how much is still to come
+// before it has the readings, and fetch them in even stretches.
+func (session *Session) GetFieldCounts() (map[string]int64, *ReadingSpan, error) {
+	queryAPI := DBInflux.QueryAPI(os.Getenv("INFLUX_ORG"))
+	result, err := queryAPI.Query(context.Background(), fieldCountsFlux(session))
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	counts := make(map[string]int64)
 	for result.Next() {
@@ -205,7 +222,31 @@ func (session *Session) GetFieldCounts() (map[string]int64, error) {
 		}
 	}
 	if result.Err() != nil {
-		return nil, result.Err()
+		return nil, nil, result.Err()
 	}
-	return counts, nil
+	if len(counts) == 0 {
+		return counts, nil, nil
+	}
+
+	result, err = queryAPI.Query(context.Background(), readingSpanFlux(session))
+	if err != nil {
+		return nil, nil, err
+	}
+	var span *ReadingSpan
+	for result.Next() {
+		at := result.Record().Time()
+		if span == nil {
+			span = &ReadingSpan{First: at, Last: at}
+		}
+		if at.Before(span.First) {
+			span.First = at
+		}
+		if at.After(span.Last) {
+			span.Last = at
+		}
+	}
+	if result.Err() != nil {
+		return nil, nil, result.Err()
+	}
+	return counts, span, nil
 }

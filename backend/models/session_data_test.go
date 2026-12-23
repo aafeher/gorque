@@ -122,6 +122,21 @@ func TestFluxStringsCannotBeLeft(t *testing.T) {
 	}
 }
 
+func TestReadingSpanFluxFindsTheFirstAndLastReading(t *testing.T) {
+	t.Setenv("INFLUX_BUCKET", "gorque")
+	query := readingSpanFlux(dataSession())
+	for _, part := range []string{
+		`times = from(bucket:"gorque")`,
+		`range(start: 2025-06-21T10:34:20Z, stop: 2025-06-21T11:28:16Z)`,
+		"|> keep(columns: [\"_time\"])\n    |> group()",
+		`union(tables: [times |> min(column: "_time"), times |> max(column: "_time")])`,
+	} {
+		if !strings.Contains(query, part) {
+			t.Errorf("no %s in\n%s", part, query)
+		}
+	}
+}
+
 func TestFieldCountsFluxCountsEachFieldOverTheWindow(t *testing.T) {
 	t.Setenv("INFLUX_BUCKET", "gorque")
 	query := fieldCountsFlux(dataSession())

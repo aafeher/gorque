@@ -102,24 +102,32 @@ func GetData(c *gin.Context) {
 	})
 }
 
-// GetDataFields tells how many readings each field of a route has, and the window they are
-// read from (epoch ms): what GET /data has to send, before it is sent.
+// GetDataFields tells how many readings each field of a route has, the window they are read
+// from and the time of the first and the last of them (epoch ms; null without readings):
+// what GET /data has to send, before it is sent.
 func GetDataFields(c *gin.Context) {
 	session, ok := sessionOfQuery(c)
 	if !ok {
 		return
 	}
 
-	counts, err := session.GetFieldCounts()
+	counts, span, err := session.GetFieldCounts()
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
 
 	from, to := session.DataWindow()
+	var first, last *int64
+	if span != nil {
+		f, l := span.First.UnixMilli(), span.Last.UnixMilli()
+		first, last = &f, &l
+	}
 	c.JSON(http.StatusOK, gin.H{
 		"fields": counts,
 		"from":   from.UnixMilli(),
 		"to":     to.UnixMilli(),
+		"first":  first,
+		"last":   last,
 	})
 }
