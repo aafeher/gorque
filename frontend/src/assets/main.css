@@ -38,9 +38,11 @@
   }
 }
 
+/* From all but nothing: Chrome counts nothing painted at opacity 0 as content, so a page
+   that is all fading in (sign in) would have no first contentful paint at all. */
 @keyframes gq-fade-in {
   from {
-    opacity: 0;
+    opacity: 0.01;
   }
 }
 
