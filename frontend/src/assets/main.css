@@ -38,6 +38,14 @@
   }
 }
 
+/* Not while the page opens (index.html): what it shows first just appears. Also the
+   breakpoint ones (max-lg:gq-enter). A fade of no length, not none: when the class goes, a
+   fade that has had its time stays over, where a new animation name would run it again. */
+.gq-opening .gq-enter,
+.gq-opening [class*='gq-enter'] {
+  animation-duration: 0s;
+}
+
 /* From all but nothing: Chrome counts nothing painted at opacity 0 as content, so a page
    that is all fading in (sign in) would have no first contentful paint at all. */
 @keyframes gq-fade-in {
