@@ -1,0 +1,17 @@
+# gorque
+
+> Self-hosted telemetry for the Torque Pro app (OBD-II): every drive logged as a route, drawn on the map in speed colours, replayed, charted and compared. The data belongs to the account that uploads it; nothing shows without signing in.
+
+Torque Pro uploads its readings to this server while you drive, under the account's email address. Each vehicle is added by its first upload.
+
+## Pages
+
+- [Sign in](/login): an existing account, the one Torque Pro uploads to.
+- [Create an account](/register): a new account; then enter the server's upload address in Torque Pro.
+
+## Signed-in pages
+
+- [Dashboard](/): a vehicle's routes; for each, its figures, the map with replay, and charts of any OBD metric.
+- [Vehicles](/vehicles): each vehicle's Torque profile and its totals.
+- [Compare](/compare): two to four routes of one vehicle side by side, on the map and on charts.
+- [Settings](/settings): profile, password, language, time format, theme, chart layout and the Torque upload settings.
