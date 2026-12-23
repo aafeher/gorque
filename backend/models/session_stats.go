@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"strings"
 	"sync"
 	"time"
 )
@@ -167,20 +166,9 @@ func keepSessionStat(session Session, stats RouteStats, id uint) error {
 // GetStatSamples reads the values the figures need from InfluxDB, over the same time span
 // as GetSessionData, merged by the second as the frontend sees them.
 func (session *Session) GetStatSamples() ([]StatSample, error) {
-	end := session.StartTime
-	if session.EndTime != nil {
-		end = *session.EndTime
-	}
-	conditions := make([]string, 0)
-	for _, field := range StatFields() {
-		conditions = append(conditions, `r._field == "`+field+`"`)
-	}
-	query := `from(bucket:"` + os.Getenv("INFLUX_BUCKET") + `")
-    |> range(start: ` + session.StartTime.Add(-10*time.Minute).Format(time.RFC3339) + `, stop: ` + end.Add(10*time.Minute).Format(time.RFC3339) + `)
-    |> filter(fn: (r) => r._measurement == "gorque_data")
-    |> filter(fn: (r) => r.id == "` + session.DeviceID + `")
-    |> filter(fn: (r) => r.session == "` + session.SessionID + `")
-    |> filter(fn: (r) => ` + strings.Join(conditions, " or ") + `)
+	from, to := session.DataWindow()
+	query := sessionFilter(session, from.Format(time.RFC3339), to.Format(time.RFC3339)) +
+		fieldFilter(StatFields()) + `
     |> keep(columns: ["_time", "_field", "_value"])`
 
 	result, err := DBInflux.QueryAPI(os.Getenv("INFLUX_ORG")).Query(context.Background(), query)

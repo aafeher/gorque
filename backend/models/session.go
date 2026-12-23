@@ -1,11 +1,8 @@
 package models
 
 import (
-	"context"
 	"errors"
 	"gorm.io/gorm"
-	"math"
-	"os"
 	"strings"
 	"time"
 )
@@ -121,95 +118,5 @@ func SessionUpdateActivityAndRecords(sessionID string, endTime time.Time) error 
 // It includes data from 10 minutes before the session start time to 10 minutes after the session end time.
 // Returns data, GPS coordinates, and the center point of the captured coordinates.
 func (session *Session) GetSessionData() (map[string]map[string]interface{}, [][]float64, []float64, error) {
-	sessionStartTimeStr := session.StartTime.Add(-10 * time.Minute).Format(time.RFC3339)
-	sessionEndTimeStr := session.EndTime.Add(10 * time.Minute).Format(time.RFC3339)
-
-	query := `from(bucket:"` + os.Getenv("INFLUX_BUCKET") + `")
-    |> range(start: ` + sessionStartTimeStr + `, stop: ` + sessionEndTimeStr + `)
-    |> filter(fn: (r) => r._measurement == "gorque_data")
-    |> filter(fn: (r) => r.id == "` + session.DeviceID + `")
-    |> filter(fn: (r) => r.session == "` + session.SessionID + `")
-    |> sort(columns: ["_time"], desc: false)`
-
-	queryAPI := DBInflux.QueryAPI(os.Getenv("INFLUX_ORG"))
-
-	result, err := queryAPI.Query(context.Background(), query)
-	if err != nil {
-		return nil, nil, nil, err
-	}
-
-	var orderedTimes []time.Time
-	timeBasedData := make(map[string]map[string]interface{})
-	coords := make([][]float64, 0)
-
-	for result.Next() {
-		record := result.Record()
-		recordTime := record.Time()
-		timeStr := record.Time().Format(time.RFC3339)
-		fieldName := record.Field()
-		fieldValue := record.Value()
-
-		if _, exists := timeBasedData[timeStr]; !exists {
-			timeBasedData[timeStr] = make(map[string]interface{})
-			orderedTimes = append(orderedTimes, recordTime)
-		}
-
-		timeBasedData[timeStr][fieldName] = fieldValue
-
-		for key, value := range record.Values() {
-			if key != "_time" && key != "_value" && key != "_field" && key != "_measurement" {
-				timeBasedData[timeStr][key] = value
-			}
-		}
-	}
-
-	if result.Err() != nil {
-		return nil, nil, nil, result.Err()
-	}
-
-	type TimeEntry struct {
-		Time time.Time
-		Data map[string]interface{}
-	}
-
-	var orderedData []TimeEntry
-	for _, t := range orderedTimes {
-		timeStr := t.Format(time.RFC3339)
-		orderedData = append(orderedData, TimeEntry{
-			Time: t,
-			Data: timeBasedData[timeStr],
-		})
-	}
-
-	// Convert timeBasedData coordinates to coords in chronological order
-	minLat := math.MaxFloat64
-	maxLat := -math.MaxFloat64
-	minLon := math.MaxFloat64
-	maxLon := -math.MaxFloat64
-	for _, entry := range orderedData {
-		data := entry.Data
-		if lat, ok := data["kff1006"].(float64); ok {
-			if lon, ok := data["kff1005"].(float64); ok {
-				coords = append(coords, []float64{lat, lon})
-				if lat < minLat {
-					minLat = lat
-				}
-				if lat > maxLat {
-					maxLat = lat
-				}
-				if lon < minLon {
-					minLon = lon
-				}
-				if lon > maxLon {
-					maxLon = lon
-				}
-			}
-		}
-	}
-
-	centerLat := (minLat + maxLat) / 2
-	centerLon := (minLon + maxLon) / 2
-	centerPoint := []float64{centerLat, centerLon}
-
-	return timeBasedData, coords, centerPoint, nil
+	return session.GetSessionDataFor(SessionDataQuery{})
 }
