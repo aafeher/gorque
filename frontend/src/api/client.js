@@ -12,6 +12,19 @@ export function uploadUrl() {
   return new URL(`${root}/upload`, window.location.origin).href;
 }
 
+// An address only this computer reaches (localhost and the like): no use to Torque Pro on
+// a phone.
+export function isLocalAddress(url) {
+  try {
+    const host = new URL(url).hostname;
+    return (
+      ['localhost', '127.0.0.1', '[::1]', '0.0.0.0'].includes(host) || host.endsWith('.localhost')
+    );
+  } catch {
+    return false;
+  }
+}
+
 const TOKEN_KEY = 'token';
 
 // "Keep me signed in" keeps the token in localStorage; without it the token lives in

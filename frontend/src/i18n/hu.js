@@ -81,6 +81,7 @@ export default {
     vehiclesFailed: 'Nem sikerült betölteni a járműveidet',
     noVehicle: 'Még nincs jármű',
     noVehicleText: 'A jármű az első Torque-feltöltése után jelenik meg itt.',
+    noVehicleHint: 'Az első feltöltéssel kerül ide',
     routesFailed: 'Nem sikerült betölteni az utakat',
     noRoutes: 'Még nincs út',
     noRoutesText: 'A jármű útjai egy Torque-feltöltés után jelennek meg itt.',
@@ -187,6 +188,37 @@ export default {
       deviceId: 'Eszközazonosító',
     },
   },
+  // A Torque Pro menüinek és mezőinek neve angol, ahogy az appban látszik.
+  firstRun: {
+    kicker: 'Utak',
+    title: 'Üdv a gorque-ban!',
+    lead: 'Három lépés, és megjelenik az első utad.',
+    steps: 'Kezdés',
+    done: 'Kész:',
+    now: 'Most:',
+    later: 'Utána:',
+    account: 'Hozd létre a fiókodat',
+    connect: 'Kösd be a Torque Pro-t',
+    connectText:
+      'A Torque Pro-ban nyisd meg a {menu} menüt, kapcsold be az {upload} opciót, majd másold be ezt a két értéket:',
+    connected: 'A feltöltések innen jönnek: {vehicle}.',
+    drive: 'Indulj útnak',
+    waiting: 'Várakozás az első feltöltésre… az oldal magától frissül.',
+    checkFailed: 'Nem sikerült ellenőrizni a feltöltéseket. Hamarosan újra próbálom.',
+    stuck: 'Elakadtál?',
+    troubleshoot: 'Ha nem jön feltöltés',
+    tips: {
+      reach:
+        'A telefonodnak el kell érnie a Webserver URL-t. Nyisd meg a telefon böngészőjében: ha bármilyen válasz jön, akár hiányzó paraméterekről, akkor eléri.',
+      email: 'A User Email address pontosan az legyen, amellyel bejelentkezel.',
+      logging:
+        'A Torque Pro naplózás közben tölt fel, ezért csatlakoznia kell az autó OBD-adapteréhez.',
+      settings: 'Ami megérkezett, az a {settings} oldalon látszik, az utolsó feltöltés idejével.',
+      settingsLink: 'Beállítások',
+    },
+    arrived: 'Megjött az első utad.',
+    listText: 'Itt jelennek meg az útjaid, naponként csoportosítva.',
+  },
   settings: {
     kicker: 'Fiók',
     title: 'Beállítások',
@@ -225,6 +257,8 @@ export default {
       last: 'Utolsó feltöltés: {time}, {vehicle}',
       none: 'Még nem volt feltöltés. Az első felveszi a járművét ebbe a fiókba.',
       failed: 'Nem sikerült ellenőrizni a feltöltéseket.',
+      localUrl:
+        'Ez a cím csak ezen a gépen működik. A Torque Pro-nak olyan kell, amelyet a telefonod elér, például a szerver neve vagy a hálózati címe.',
     },
   },
   vehicles: {

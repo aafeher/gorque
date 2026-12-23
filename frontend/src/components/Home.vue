@@ -3,6 +3,8 @@
   // route's header, summary tiles, map and charts one under the other. The vehicle's
   // details are on the vehicles page (10.1), a click on its name away. On a phone the list
   // and the route are two screens: picking a route opens it, "Routes" goes back to the list.
+  // Before the first route the right side shows the steps to it (R13); on a phone those
+  // alone.
   import { computed, ref, watch } from 'vue';
   import { useI18n } from 'vue-i18n';
   import { setPageTitle } from '@/composables/usePageTitle';
@@ -14,6 +16,7 @@
   import { useMediaQuery } from '@/composables/useMediaQuery';
   import BaseEmptyState from './ui/BaseEmptyState.vue';
   import BaseProgress from './ui/BaseProgress.vue';
+  import FirstRun from './routes/FirstRun.vue';
   import RouteLoadError from './routes/RouteLoadError.vue';
   import RoutePicker from './routes/RoutePicker.vue';
   import RouteHeader from './routes/RouteHeader.vue';
@@ -38,6 +41,8 @@
   const selectedSessionId = ref(null);
   const selectedDevice = ref(null);
   const selectedSession = ref(null);
+  // No routes yet (R13): { vehicle, failed } from the route list, else null.
+  const firstRun = ref(null);
 
   // The routes of the vehicle, newest first, for the header's earlier / later buttons.
   const routeItems = ref([]);
@@ -116,7 +121,7 @@
     <div
       data-skip-target
       class="flex-col p-4 focus:outline-none max-lg:gq-enter lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-[300px] lg:flex-none lg:border-r lg:border-line lg:bg-rail"
-      :class="currentItem ? 'hidden' : 'flex'"
+      :class="currentItem || firstRun ? 'hidden' : 'flex'"
     >
       <RoutePicker
         class="min-h-0 flex-1"
@@ -125,6 +130,7 @@
         @route-selected="handleSessionSelected"
         @routes-changed="routeItems = $event"
         @stats-changed="routeStats = $event"
+        @first-run="firstRun = $event"
       />
     </div>
 
@@ -132,7 +138,7 @@
     <main
       id="main"
       class="min-w-0 flex-1 focus:outline-none max-lg:gq-enter lg:block"
-      :class="currentItem ? 'block' : 'hidden'"
+      :class="currentItem || firstRun ? 'block' : 'hidden'"
     >
       <div class="mx-auto max-w-[1600px] space-y-4 px-4 pb-8 pt-3 sm:px-6 lg:pt-5">
         <template v-if="currentItem">
@@ -175,6 +181,7 @@
           </section>
         </template>
 
+        <FirstRun v-else-if="firstRun" :vehicle="firstRun.vehicle" :failed="firstRun.failed" />
         <BaseEmptyState
           v-else
           :icon="RouteIcon"

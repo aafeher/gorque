@@ -86,6 +86,7 @@ export default {
     vehiclesFailed: 'Could not load your vehicles',
     noVehicle: 'No vehicle yet',
     noVehicleText: 'A vehicle appears here after its first upload from Torque.',
+    noVehicleHint: 'Added on the first upload',
     routesFailed: 'Could not load the routes',
     noRoutes: 'No routes yet',
     noRoutesText: 'Routes of this vehicle appear here after an upload from Torque.',
@@ -193,6 +194,36 @@ export default {
       deviceId: 'Device ID',
     },
   },
+  // The first run (10.3, R13): no routes yet, so the dashboard shows how to get them.
+  firstRun: {
+    kicker: 'Routes',
+    title: 'Welcome to gorque',
+    lead: 'Three steps until your first route appears.',
+    steps: 'Get started',
+    done: 'Done:',
+    now: 'Next:',
+    later: 'Then:',
+    account: 'Create your account',
+    connect: 'Connect Torque Pro',
+    connectText: 'In Torque Pro open {menu}, turn on {upload}, then paste these two values:',
+    connected: 'Uploads come in from {vehicle}.',
+    drive: 'Start a drive',
+    waiting: 'Waiting for the first upload… this page updates by itself.',
+    checkFailed: "Couldn't check for uploads. Trying again in a moment.",
+    stuck: 'Stuck?',
+    troubleshoot: 'Troubleshooting uploads',
+    tips: {
+      reach:
+        'Your phone has to reach the Webserver URL. Open it in the phone’s browser: any answer, even one about missing parameters, means it can.',
+      email: 'The User Email address has to be the one you sign in with, exactly.',
+      logging:
+        'Torque Pro uploads while it logs, so it has to be connected to the car’s OBD adapter.',
+      settings: 'What has arrived shows in {settings}, with the time of the last upload.',
+      settingsLink: 'Settings',
+    },
+    arrived: 'Your first route is here.',
+    listText: 'Your routes will be listed here, grouped by day.',
+  },
   // The settings page (10.2, R15).
   settings: {
     kicker: 'Account',
@@ -229,6 +260,8 @@ export default {
       last: 'Last upload {time} from {vehicle}',
       none: 'No upload yet. The first one adds its vehicle to this account.',
       failed: "Couldn't check for uploads.",
+      localUrl:
+        'This address only works on this computer. Torque Pro needs one your phone can reach, such as the server’s name or its address on your network.',
     },
   },
   // The vehicles page (10.1).

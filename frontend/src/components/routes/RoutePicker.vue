@@ -4,8 +4,9 @@
   // link opens the same route. Without a vehicle in the URL, the one shown last (here or on
   // the vehicles page) comes first. Picking a route adds a history entry, so Back returns to
   // the route before. With autoSelect (wide screens) the newest route opens when none is
-  // named; on a phone the list comes first.
-  import { computed, onMounted, ref, watch } from 'vue';
+  // named; on a phone the list comes first. Before the first route (R13) it says so with
+  // placeholders, tells the page (first-run), and looks for uploads by itself.
+  import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
   import { useI18n } from 'vue-i18n';
   import { useRoute, useRouter } from 'vue-router';
   import { Car, CircleAlert, Route as RouteIcon } from '@lucide/vue';
@@ -17,6 +18,7 @@
   import BaseEmptyState from '../ui/BaseEmptyState.vue';
   import BaseSkeleton from '../ui/BaseSkeleton.vue';
   import RouteList from './RouteList.vue';
+  import RoutesPlaceholder from './RoutesPlaceholder.vue';
   import VehiclePicker from './VehiclePicker.vue';
   import { toRoutes } from './routeFormat';
 
@@ -28,6 +30,7 @@
     'route-selected',
     'routes-changed',
     'stats-changed',
+    'first-run',
   ]);
   const { t } = useI18n();
   const route = useRoute();
@@ -185,7 +188,81 @@
     }
   );
 
-  onMounted(loadVehicles);
+  // The first run (10.3, R13): no vehicle yet, or the only one without routes. The page
+  // shows the steps to the first route meanwhile (first-run: { vehicle, failed } or null).
+  const firstRun = computed(
+    () =>
+      vehiclesState.value === 'ready' &&
+      (!vehicles.value.length ||
+        (vehicles.value.length === 1 && routesState.value === 'ready' && !routes.value.length))
+  );
+  const checkFailed = ref(false);
+  watch(
+    [firstRun, () => vehicles.value[0] || null, checkFailed],
+    ([on, vehicle, failed]) => emit('first-run', on ? { vehicle, failed } : null),
+    { immediate: true }
+  );
+
+  // Meanwhile it looks for uploads by itself: every few seconds while the page is in view,
+  // and at once when it comes back into view. Quietly: what is on show stays until there is
+  // something new.
+  const CHECK_MS = 10000;
+  let checking = false;
+  async function checkForUploads() {
+    if (checking || !firstRun.value || document.visibilityState !== 'visible') return;
+    checking = true;
+    try {
+      if (!vehicles.value.length) {
+        const list = (await api.getDevices())?.devices || [];
+        if (!firstRun.value) return;
+        checkFailed.value = false;
+        if (!list.length) return;
+        vehicles.value = list;
+        index.putVehicles(list);
+        vehicleId.value = list[0].DeviceID;
+        index.setCurrentVehicle(vehicleId.value);
+        emit('vehicle-selected', list[0]);
+        setQuery({ vehicle: vehicleId.value });
+        sessions.value = [];
+        routesState.value = 'ready';
+      }
+      const id = vehicleId.value;
+      const list = (await api.getSessions(id))?.sessions || [];
+      if (vehicleId.value !== id || !firstRun.value) return;
+      checkFailed.value = false;
+      if (!list.length) return;
+      sessions.value = list;
+      index.putRoutes(id, list);
+      loadStats(id);
+      toasts.show({
+        id: 'first-route',
+        tone: 'success',
+        timeout: 5000,
+        message: 'firstRun.arrived',
+      });
+      if (props.autoSelect && routes.value[0]) selectRoute(routes.value[0]);
+    } catch {
+      checkFailed.value = true;
+    } finally {
+      checking = false;
+    }
+  }
+  let timer = 0;
+  const onVisible = () => document.visibilityState === 'visible' && checkForUploads();
+  watch(firstRun, (on) => {
+    clearInterval(timer);
+    if (on) timer = setInterval(checkForUploads, CHECK_MS);
+  });
+  onMounted(() => {
+    loadVehicles();
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onVisible);
+  });
+  onBeforeUnmount(() => {
+    clearInterval(timer);
+    document.removeEventListener('visibilitychange', onVisible);
+    window.removeEventListener('focus', onVisible);
+  });
 </script>
 
 <template>
@@ -203,12 +280,24 @@
         t('common.tryAgain')
       }}</BaseButton>
     </BaseEmptyState>
-    <BaseEmptyState
-      v-else-if="!vehicles.length"
-      :icon="Car"
-      :title="t('route.noVehicle')"
-      :description="t('route.noVehicleText')"
-    />
+    <template v-else-if="!vehicles.length">
+      <div
+        data-no-vehicle
+        class="flex items-center gap-3 rounded-lg border border-dashed border-line-strong px-3 py-2.5"
+      >
+        <span
+          class="flex h-9 w-9 flex-none items-center justify-center rounded bg-raised text-subtle"
+          aria-hidden="true"
+        >
+          <Car class="h-5 w-5" />
+        </span>
+        <span class="min-w-0 flex-1">
+          <span class="block font-semibold text-fg-secondary">{{ t('route.noVehicle') }}</span>
+          <span class="block text-xs text-subtle">{{ t('route.noVehicleHint') }}</span>
+        </span>
+      </div>
+      <RoutesPlaceholder :text="t('firstRun.listText')" />
+    </template>
     <template v-else>
       <VehiclePicker :vehicles="vehicles" :selected-id="vehicleId" @select="selectVehicle" />
 
@@ -230,6 +319,7 @@
           {{ t('common.tryAgain') }}
         </BaseButton>
       </BaseEmptyState>
+      <RoutesPlaceholder v-else-if="firstRun" :text="t('firstRun.listText')" />
       <BaseEmptyState
         v-else-if="routesState === 'ready' && !routes.length"
         :icon="RouteIcon"

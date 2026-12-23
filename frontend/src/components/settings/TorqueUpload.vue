@@ -3,7 +3,8 @@
   // each with a Copy button, and when the last upload came, from which vehicle.
   import { computed, onMounted, ref } from 'vue';
   import { useI18n } from 'vue-i18n';
-  import { uploadUrl } from '@/api/client';
+  import { TriangleAlert } from '@lucide/vue';
+  import { isLocalAddress, uploadUrl } from '@/api/client';
   import { useRouteIndexStore } from '@/stores/routeIndexStore';
   import { formatDayTime, lastUploadOf } from '../routes/vehicleProfile';
   import CopyField from './CopyField.vue';
@@ -14,6 +15,7 @@
   const { t } = useI18n();
   const index = useRouteIndexStore();
   const url = uploadUrl();
+  const local = isLocalAddress(url);
 
   // The vehicles as they are now: their last uploads.
   const state = ref('loading'); // loading | ready | error
@@ -54,6 +56,10 @@
         <CopyField id="torque-email" :label="t('settings.torque.email')" :value="email" />
       </div>
     </div>
+    <p v-if="local" data-local-url class="-mt-1 flex gap-2 text-[13px] text-warning">
+      <TriangleAlert class="mt-0.5 h-4 w-4 flex-none" aria-hidden="true" />
+      {{ t('settings.torque.localUrl') }}
+    </p>
     <p data-last-upload class="flex min-h-5 items-center gap-2.5 text-[13px] text-fg-secondary">
       <span
         class="h-2 w-2 flex-none rounded-full"
