@@ -123,6 +123,8 @@ export function vehicleGroups(device) {
 
   const ve = positive(d.ProfileVe);
   const drag = positive(d.ProfileDragCoeff);
+  // kg: Torque uploads its profile in metric units, as the litres below.
+  const weight = positive(d.ProfileWeight);
   const boost = Number(d.ProfileBoostAdjust);
   const logged = Number(d.ProfileOdometer);
   const first = date(d.CreatedAt);
@@ -136,6 +138,7 @@ export function vehicleGroups(device) {
         field('displacement', displacementText(d) || null),
         field('ve', ve ? `${whole.format(ve)} %` : null, hint('ve')),
         field('drag', drag ? two.format(drag) : null, hint('drag')),
+        field('weight', weight ? `${whole.format(weight)} kg` : null, hint('weight')),
       ],
     },
     { id: 'fuel', title: t('vehicle.group.fuel'), fields: fuel },

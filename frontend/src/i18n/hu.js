@@ -182,6 +182,8 @@ export default {
         'Mennyire jól töltődik a motor levegővel; ebből adódik a légáram, ha az autóban nincs légtömegmérő (MAF).',
       drag: 'Légellenállási tényező',
       dragHint: 'A karosszéria légellenállása (Cd), a teljesítménybecsléshez.',
+      weight: 'Tömeg',
+      weightHint: 'A gyorsulásból számolt teljesítményhez és nyomatékhoz.',
       fuelType: 'Üzemanyag',
       tank: 'Tank űrtartalma',
       tankUsed: 'Tankolás óta fogyott',

@@ -27,6 +27,7 @@ type Device struct {
 	ProfileTankUsed     float64 `gorm:"column:profileTankUsed"`
 	ProfileVe           float64 `gorm:"column:profileVe"`
 	ProfileVehicleType  int64   `gorm:"column:profileVehicleType"`
+	ProfileWeight       float64 `gorm:"column:profileWeight"` // kg
 
 	LastSeen time.Time `gorm:"column:last_seen"`
 
@@ -78,6 +79,7 @@ func DeviceCreateOrUpdate(device *Device) error {
 		"profileTankUsed":     device.ProfileTankUsed,
 		"profileVe":           device.ProfileVe,
 		"profileVehicleType":  device.ProfileVehicleType,
+		"profileWeight":       device.ProfileWeight,
 		"version":             device.Version,
 	}
 

@@ -189,6 +189,8 @@ export default {
         'How well the engine fills with air; gives the air flow when the car has no MAF sensor.',
       drag: 'Drag coefficient',
       dragHint: 'Air resistance of the body (Cd), for the power estimate.',
+      weight: 'Weight',
+      weightHint: 'For the power and torque worked out from acceleration.',
       fuelType: 'Fuel type',
       tank: 'Tank capacity',
       tankUsed: 'Used since fill-up',
