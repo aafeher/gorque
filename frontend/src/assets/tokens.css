@@ -56,6 +56,14 @@
   --color-series-4: 219 39 119; /* #DB2777 pink */
   --color-series-5: 37 99 235; /* #2563EB blue */
   --color-series-6: 234 88 12; /* #EA580C orange */
+  /* Routes side by side (R17): A, B, C, D, on the map and in the charts, each with its own
+     line style too (solid, dashed, dotted, dash-dot). Every pair stays apart for colour-blind
+     readers (OKLab ΔE ≥ 9.7 under protan, deutan and tritan, ≥ 15 for others; e2e/unit/cvd). */
+  --color-route-a: 15 118 110; /* #0F766E teal = accent */
+  --color-route-b: 124 58 237; /* #7C3AED violet */
+  --color-route-c: 180 83 9; /* #B45309 amber */
+  --color-route-d: 134 25 143; /* #86198F plum */
+  --color-route-fg: 255 255 255; /* the letter on a route's badge */
   --color-map-casing: 255 255 255; /* outline under the route line */
   --color-map-preview: 120 130 143; /* #78828F the route while its speeds load (R14): 3:1 */
 
@@ -135,6 +143,11 @@
   --color-series-4: 232 103 171; /* #E867AB pink */
   --color-series-5: 89 157 242; /* #599DF2 blue */
   --color-series-6: 228 125 31; /* #E47D1F orange */
+  --color-route-a: 45 212 191; /* #2DD4BF teal = accent */
+  --color-route-b: 196 161 255; /* #C4A1FF violet */
+  --color-route-c: 245 158 11; /* #F59E0B amber */
+  --color-route-d: 201 99 122; /* #C9637A rose */
+  --color-route-fg: 10 12 15; /* #0A0C0F */
   --color-map-casing: 10 12 15; /* #0A0C0F */
   --color-map-preview: 92 101 115; /* #5C6573 */
 

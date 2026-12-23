@@ -1,9 +1,10 @@
 <script setup>
   // Title of the selected route ("Sat, Jun 21, 2025 · 12:44 – 13:18") under the vehicle name,
-  // with buttons to step to the earlier or the later route. The name leads to the vehicle's
-  // page (its Torque profile and totals).
+  // with buttons to step to the earlier or the later route, and "Compare" (R17), which puts
+  // it next to other routes. The name leads to the vehicle's page (its Torque profile and
+  // totals).
   import { useI18n } from 'vue-i18n';
-  import { ArrowLeft, ChevronLeft, ChevronRight } from '@lucide/vue';
+  import { Activity, ArrowLeft, ChevronLeft, ChevronRight } from '@lucide/vue';
 
   defineProps({
     vehicleName: { type: String, default: '' },
@@ -12,6 +13,8 @@
     item: { type: Object, required: true },
     earlier: { type: Object, default: null },
     later: { type: Object, default: null },
+    // Where "Compare" goes: the compare page with this route on it.
+    compareTo: { type: Object, default: null },
   });
   // back: on a phone, return to the route list.
   const emit = defineEmits(['go', 'back']);
@@ -54,39 +57,51 @@
         }}</span>
       </h1>
     </div>
-    <nav :aria-label="t('route.header.nav')" class="flex flex-none items-center gap-2">
-      <button
-        type="button"
-        :class="stepClass"
-        :disabled="!earlier"
-        :aria-label="
-          earlier
-            ? t('route.header.earlierSpoken', { route: earlier.spoken })
-            : t('route.header.earlier')
-        "
-        :title="
-          earlier
-            ? t('route.header.earlierTitle', { route: when(earlier) })
-            : t('route.header.noEarlier')
-        "
-        @click="emit('go', earlier)"
+    <div class="flex flex-none items-center gap-2">
+      <router-link
+        v-if="compareTo"
+        :to="compareTo"
+        class="inline-flex h-10 items-center gap-2 rounded border border-line bg-surface px-2.5 text-sm font-medium text-fg-secondary transition-colors hover:bg-raised hover:text-fg sm:px-3"
+        :title="t('route.header.compareTitle')"
+        data-compare-link
       >
-        <ChevronLeft class="h-[18px] w-[18px]" aria-hidden="true" />
-      </button>
-      <button
-        type="button"
-        :class="stepClass"
-        :disabled="!later"
-        :aria-label="
-          later ? t('route.header.laterSpoken', { route: later.spoken }) : t('route.header.later')
-        "
-        :title="
-          later ? t('route.header.laterTitle', { route: when(later) }) : t('route.header.noLater')
-        "
-        @click="emit('go', later)"
-      >
-        <ChevronRight class="h-[18px] w-[18px]" aria-hidden="true" />
-      </button>
-    </nav>
+        <Activity class="h-4 w-4" aria-hidden="true" />
+        <span class="max-sm:sr-only">{{ t('route.header.compare') }}</span>
+      </router-link>
+      <nav :aria-label="t('route.header.nav')" class="flex items-center gap-2">
+        <button
+          type="button"
+          :class="stepClass"
+          :disabled="!earlier"
+          :aria-label="
+            earlier
+              ? t('route.header.earlierSpoken', { route: earlier.spoken })
+              : t('route.header.earlier')
+          "
+          :title="
+            earlier
+              ? t('route.header.earlierTitle', { route: when(earlier) })
+              : t('route.header.noEarlier')
+          "
+          @click="emit('go', earlier)"
+        >
+          <ChevronLeft class="h-[18px] w-[18px]" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          :class="stepClass"
+          :disabled="!later"
+          :aria-label="
+            later ? t('route.header.laterSpoken', { route: later.spoken }) : t('route.header.later')
+          "
+          :title="
+            later ? t('route.header.laterTitle', { route: when(later) }) : t('route.header.noLater')
+          "
+          @click="emit('go', later)"
+        >
+          <ChevronRight class="h-[18px] w-[18px]" aria-hidden="true" />
+        </button>
+      </nav>
+    </div>
   </header>
 </template>

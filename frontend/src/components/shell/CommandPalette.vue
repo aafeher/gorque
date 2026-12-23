@@ -11,6 +11,7 @@
     Car,
     Check,
     ChevronLeft,
+    Activity,
     ChevronRight,
     ChevronsRight,
     CircleAlert,
@@ -122,6 +123,7 @@
       });
     page('dashboard', '/', LayoutDashboard);
     page('vehicles', '/vehicles', Car);
+    page('compare', '/compare', Activity);
     page('settings', '/settings', SlidersVertical);
 
     for (const theme of themes) {

@@ -5,6 +5,7 @@ import Register from '../components/Register.vue';
 import Home from '../components/Home.vue';
 import Settings from '../components/Settings.vue';
 import Vehicles from '../components/Vehicles.vue';
+import Compare from '../components/Compare.vue';
 import NotFound from '../components/NotFound.vue';
 import { authToken } from '@/api/client';
 import { rememberPlace, takeScroll } from '@/components/shell/tabMemory';
@@ -37,6 +38,13 @@ const routes = [
     name: 'vehicles',
     component: Vehicles,
     meta: { requiresAuth: true },
+  },
+  // Routes side by side (12, R17).
+  {
+    path: '/compare',
+    name: 'compare',
+    component: Compare,
+    meta: { requiresAuth: true, title: 'page.compare' },
   },
   {
     path: '/settings',

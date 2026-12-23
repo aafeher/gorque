@@ -21,6 +21,7 @@
   import RoutePicker from './routes/RoutePicker.vue';
   import RouteHeader from './routes/RouteHeader.vue';
   import RouteSummary from './routes/RouteSummary.vue';
+  import { similarRoutes } from './compare/compareRoutes';
   import DataMap from './DataMap.vue';
   import DataChart from './DataChart.vue';
 
@@ -65,6 +66,18 @@
   const goToRoute = (item) => {
     if (item) router.push({ query: { ...route.query, route: item.id } });
   };
+
+  // "Compare" (R17): this route as A and, when there is one, the latest other drive about as
+  // long as it as B (the same drive another day, likely).
+  const compareTo = computed(() => {
+    if (!currentItem.value || !selectedDeviceId.value) return null;
+    const query = { vehicle: selectedDeviceId.value, a: currentItem.value.id };
+    const like = similarRoutes(routeItems.value, routeStats.value, currentItem.value.id, {
+      limit: Infinity,
+    }).sort((x, y) => y.start - x.start)[0];
+    if (like) query.b = like.id;
+    return { path: '/compare', query };
+  });
 
   // Phone: back to the list (in history when it is the page before).
   const backToRoutes = useBackToList('route');
@@ -152,6 +165,7 @@
             :item="currentItem"
             :earlier="earlierItem"
             :later="laterItem"
+            :compare-to="compareTo"
             @go="goToRoute"
             @back="backToRoutes"
           />
