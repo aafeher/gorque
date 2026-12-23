@@ -30,6 +30,7 @@
     'route-selected',
     'routes-changed',
     'stats-changed',
+    'stats-state',
     'first-run',
   ]);
   const { t } = useI18n();
@@ -56,6 +57,7 @@
 
   // The route header's tiles compare with them too (8.3).
   watch(stats, (value) => emit('stats-changed', value), { immediate: true });
+  watch(statsState, (value) => emit('stats-state', value), { immediate: true });
 
   const routes = computed(() => toRoutes(sessions.value));
   // The page steps through them (earlier / later route).

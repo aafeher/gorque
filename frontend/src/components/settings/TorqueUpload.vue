@@ -60,7 +60,10 @@
       <TriangleAlert class="mt-0.5 h-4 w-4 flex-none" aria-hidden="true" />
       {{ t('settings.torque.localUrl') }}
     </p>
-    <p data-last-upload class="flex min-h-5 items-center gap-2.5 text-[13px] text-fg-secondary">
+    <p
+      data-last-upload
+      class="flex min-h-[20px] items-center gap-2.5 text-[13px] text-fg-secondary"
+    >
       <span
         class="h-2 w-2 flex-none rounded-full"
         :class="latest ? 'bg-accent' : 'bg-line-strong'"

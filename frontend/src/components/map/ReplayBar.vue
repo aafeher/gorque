@@ -155,9 +155,16 @@
   const root = ref(null);
   const compact = ref(true);
   let observer = null;
+  const NARROW = 680;
   onMounted(() => {
+    // Measured at once too: the observer's first word can come a few frames after the bar
+    // is on screen, and the switch to one row would move the page below.
+    const style = getComputedStyle(root.value);
+    const inner =
+      root.value.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    compact.value = inner < NARROW;
     observer = new ResizeObserver(([entry]) => {
-      compact.value = entry.contentRect.width < 680;
+      compact.value = entry.contentRect.width < NARROW;
     });
     observer.observe(root.value);
     document.addEventListener('visibilitychange', onVisibility);

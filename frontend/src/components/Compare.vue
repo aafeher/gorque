@@ -152,6 +152,11 @@
     }
     return pathWas;
   });
+  // Until every track is in: the badge's place is kept (on a phone it has a line of its
+  // own), so the page below doesn't move when it comes.
+  const pathPending = computed(
+    () => picked.value.length >= 2 && mapRoutes.value.some((r) => r.state === 'loading')
+  );
   const pathText = computed(() => {
     const verdict = path.value;
     if (!verdict) return '';
@@ -273,7 +278,7 @@
     >
       <header class="flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
         <div class="min-w-0">
-          <p class="flex min-h-5 items-center gap-1 text-xs text-muted">
+          <p class="flex min-h-[20px] items-center gap-1 text-xs text-muted">
             <BaseMenu
               v-if="vehicles.length > 1 && vehicle"
               :label="t('vehicle.menu')"
@@ -338,6 +343,7 @@
           ></span>
           {{ pathText }}
         </p>
+        <BaseSkeleton v-else-if="pathPending" class="h-8 w-44" aria-hidden="true" />
       </header>
 
       <div v-if="!index.vehicles && index.state !== 'error'" class="space-y-3" aria-busy="true">
@@ -397,7 +403,11 @@
                   >{{ slot.figures.distance }}</span
                 >
               </template>
-              <BaseSkeleton v-else class="h-4 w-36" />
+              <!-- about as wide as the day, time and distance, so the row wraps as it will -->
+              <template v-else>
+                <BaseSkeleton class="h-4 w-48" />
+                <BaseSkeleton class="h-3 w-12" />
+              </template>
               <button
                 type="button"
                 class="flex h-8 w-8 shrink-0 items-center justify-center rounded text-muted hover:bg-raised hover:text-fg"

@@ -181,7 +181,7 @@
 
 <template>
   <div class="rounded border border-line px-2 pb-1.5 pt-2" :data-compare-panel="metric.key">
-    <div class="flex min-h-7 items-center gap-2.5 pl-10 text-[13px]">
+    <div class="flex min-h-[28px] items-center gap-2.5 pl-10 text-[13px]">
       <h3 class="truncate font-semibold text-fg">{{ metric.name }}</h3>
       <span v-if="metric.unit" class="font-mono text-xs text-muted">{{ metric.unit }}</span>
       <span

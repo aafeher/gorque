@@ -9,7 +9,7 @@
   import { useMapStore } from '@/stores/mapStore';
   import BaseSkeleton from '../ui/BaseSkeleton.vue';
   import { serverSummary, summarizeRoute, summaryTiles } from './routeStats';
-  import { tileContext } from './routeContext';
+  import { contextRoutes, tileContext } from './routeContext';
 
   const props = defineProps({
     deviceId: { type: String, required: true },
@@ -19,6 +19,8 @@
     // The vehicle's routes, newest first, and their figures by id (null until they come).
     routes: { type: Array, default: () => [] },
     stats: { type: Object, default: null },
+    // The figures are on their way (not failed).
+    statsPending: { type: Boolean, default: false },
   });
 
   const { t } = useI18n();
@@ -43,6 +45,12 @@
   });
   const failed = computed(() => !tiles.value && !mapStore.loading && !!mapStore.error);
   const context = computed(() => tileContext(props.routes, props.stats, props.sessionId));
+  // Until they come, the bars' room is kept where bars will be (two routes or more), so the
+  // map and the charts below stay put when they come.
+  const contextPending = computed(
+    () =>
+      props.statsPending && !props.stats && contextRoutes(props.routes, props.sessionId).length >= 2
+  );
   // [tile id, label key], as the tiles come.
   const placeholders = [
     ['distance', 'tile.distance'],
@@ -99,6 +107,10 @@
             </span>
             <span class="sr-only">{{ context[tile.id].spoken }}</span>
           </dd>
+          <dd v-else-if="contextPending" class="mt-2.5" aria-hidden="true">
+            <BaseSkeleton class="h-[22px] w-full" />
+            <span class="mt-1 block text-[11px]">&nbsp;</span>
+          </dd>
         </div>
       </template>
       <template v-else>
@@ -116,7 +128,7 @@
           </dd>
           <dd class="mt-1 min-h-[16px]" />
           <!-- the bars' room too, so the map below stays put when the figures come -->
-          <dd v-if="context?.[id] && !failed" class="mt-2.5" aria-hidden="true">
+          <dd v-if="(context?.[id] || contextPending) && !failed" class="mt-2.5" aria-hidden="true">
             <BaseSkeleton class="h-[22px] w-full" />
             <span class="mt-1 block text-[11px]">&nbsp;</span>
           </dd>

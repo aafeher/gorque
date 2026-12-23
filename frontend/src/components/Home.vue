@@ -51,6 +51,7 @@
   const routeItems = ref([]);
   // Their figures by id (GET /session/stats), for the tiles' context; null until they come.
   const routeStats = ref(null);
+  const routeStatsState = ref('loading');
   const currentIndex = computed(() =>
     routeItems.value.findIndex((item) => item.id === selectedSessionId.value)
   );
@@ -169,6 +170,7 @@
         @route-selected="handleSessionSelected"
         @routes-changed="routeItems = $event"
         @stats-changed="routeStats = $event"
+        @stats-state="routeStatsState = $event"
         @first-run="firstRun = $event"
       />
     </div>
@@ -200,6 +202,7 @@
             :session="selectedSession"
             :routes="routeItems"
             :stats="routeStats"
+            :stats-pending="routeStatsState === 'loading'"
           />
 
           <!-- The map and under it its replay bar (R10), in one box. -->

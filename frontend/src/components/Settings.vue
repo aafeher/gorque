@@ -13,6 +13,7 @@
   import BaseButton from './ui/BaseButton.vue';
   import BaseEmptyState from './ui/BaseEmptyState.vue';
   import BaseSkeleton from './ui/BaseSkeleton.vue';
+  import FormSkeleton from './settings/FormSkeleton.vue';
   import PasswordForm from './settings/PasswordForm.vue';
   import PreferencesForm from './settings/PreferencesForm.vue';
   import ProfileForm from './settings/ProfileForm.vue';
@@ -183,10 +184,10 @@
           :lead="t('settings.profile.lead')"
         >
           <ProfileForm v-if="user" :user="user" />
-          <div v-else data-profile-state="loading" class="space-y-3">
+          <!-- name (a hint line) and email (two) -->
+          <div v-else data-profile-state="loading">
             <p class="sr-only" role="status">{{ t('profile.loading') }}</p>
-            <BaseSkeleton class="h-4 w-24" />
-            <BaseSkeleton class="h-10 w-full" />
+            <FormSkeleton :rows="[[1, 2]]" />
           </div>
         </SettingsSection>
 
@@ -196,7 +197,14 @@
           :lead="t('profile.password.lead')"
         >
           <PasswordForm v-if="user" :email="user.email" />
-          <BaseSkeleton v-else class="h-10 w-full" />
+          <!-- the current one, then the new one (a hint line) and its repeat -->
+          <FormSkeleton
+            v-else
+            :rows="[
+              [0, null],
+              [1, 0],
+            ]"
+          />
         </SettingsSection>
       </template>
 

@@ -375,7 +375,7 @@
         />
         <div
           v-else
-          class="flex min-h-11 items-center justify-center gap-2 rounded-[5px] border border-dashed px-3 py-2 text-center text-[13px] transition-colors"
+          class="flex min-h-[44px] items-center justify-center gap-2 rounded-[5px] border border-dashed px-3 py-2 text-center text-[13px] transition-colors"
           :class="overOwn ? 'border-accent bg-accent/5 text-fg' : 'border-line-strong text-muted'"
           data-drop-own
           :data-drop-state="overOwn ? 'ok' : undefined"

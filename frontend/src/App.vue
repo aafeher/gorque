@@ -42,8 +42,15 @@
   const { t } = useI18n();
   const token = ref(authToken.get());
   // Sign in and sign up bring their own full-screen layout. Until the first route is
-  // resolved nothing is matched yet; show no bars then either, so none flash.
-  const bare = computed(() => route.matched.length === 0 || route.meta.layout === 'auth');
+  // resolved (its page may still be loading) nothing is matched yet: go by the address then,
+  // so the bars are there from the first paint and the page doesn't move when it comes. A
+  // page that needs an account, with none, is about to lead to sign in: no bars either.
+  const bare = computed(() => {
+    if (route.matched.length) return route.meta.layout === 'auth';
+    const { pathname, search, hash } = window.location;
+    const next = router.resolve(pathname + search + hash);
+    return next.meta.layout === 'auth' || (!!next.meta.requiresAuth && !token.value);
+  });
   // The account, shared with the profile page: a new name shows in the menu at once.
   const account = useAccountStore();
   const { user } = storeToRefs(account);

@@ -12,6 +12,8 @@
     loading: { type: Boolean, default: false },
   });
   const { t } = useI18n();
+  // Revs run to four digits ("2,449"): a wider placeholder, so the values wrap as they will.
+  const WIDE = new Set(['max-rpm']);
 </script>
 
 <template>
@@ -38,7 +40,10 @@
           :data-compare-value="value.letter"
         >
           <RouteBadge :letter="value.letter" small />
-          <BaseSkeleton v-if="loading && value.text === null" class="h-4 w-8" />
+          <!-- a value's line height, so the tile keeps its height when the values come -->
+          <span v-if="loading && value.text === null" class="flex h-6 items-center">
+            <BaseSkeleton class="h-4" :class="WIDE.has(tile.id) ? 'w-10' : 'w-8'" />
+          </span>
           <span
             v-else
             class="font-mono text-[17px] leading-6"
@@ -55,7 +60,7 @@
           >
         </span>
       </dd>
-      <dd class="min-h-4 text-xs text-muted" data-compare-caption>
+      <dd class="min-h-[16px] text-xs text-muted" data-compare-caption>
         {{ tile.caption?.text || '' }}
       </dd>
     </div>
