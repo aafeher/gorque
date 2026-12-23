@@ -183,6 +183,8 @@ export function spreadLabels(points, size = 26) {
 // routeFeatures.
 export const MAP_LETTERS = ['a', 'b', 'c', 'd'];
 export const sourceOf = (letter) => `compare-${letter}`;
+// The charts' cursor (12.3): a dot where each route was at its moment there.
+export const CURSOR_SOURCE = 'compare-cursor';
 const colourOf = (p, letter) => p[`route${letter.toUpperCase()}`];
 const isLine = ['==', ['geometry-type'], 'LineString'];
 const isGap = ['==', ['get', 'gap'], true];
@@ -242,6 +244,22 @@ export function compareLayers(p) {
         },
       })
     ),
+    {
+      id: CURSOR_SOURCE,
+      type: 'circle',
+      source: CURSOR_SOURCE,
+      paint: {
+        'circle-radius': 6,
+        'circle-color': [
+          'match',
+          ['get', 'letter'],
+          ...MAP_LETTERS.flatMap((l) => [l, colourOf(p, l)]),
+          p.routeA,
+        ],
+        'circle-stroke-color': p.land,
+        'circle-stroke-width': 2.5,
+      },
+    },
   ];
 }
 

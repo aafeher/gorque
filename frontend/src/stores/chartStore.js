@@ -182,6 +182,7 @@ export const useChartStore = defineStore('chart', () => {
     panelSeries,
     available,
     presentKeys,
+    catalogue,
     metricOf,
     unitOf,
     times,

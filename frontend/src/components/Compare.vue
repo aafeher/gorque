@@ -14,12 +14,14 @@
   import { useRouteIndexStore } from '@/stores/routeIndexStore';
   import { useToastStore } from '@/stores/toastStore';
   import { useCompareStore } from '@/stores/compareStore';
-  import { speedRoute } from './map/routeSpeed';
+  import { speedRoute, trackAt } from './map/routeSpeed';
+  import { prepareRoute, timeAtX, xAtTime } from './compare/compareSeries';
   import BaseAlert from './ui/BaseAlert.vue';
   import BaseButton from './ui/BaseButton.vue';
   import BaseEmptyState from './ui/BaseEmptyState.vue';
   import BaseMenu from './ui/BaseMenu.vue';
   import BaseSkeleton from './ui/BaseSkeleton.vue';
+  import CompareCharts from './compare/CompareCharts.vue';
   import CompareMap from './compare/CompareMap.vue';
   import CompareTiles from './compare/CompareTiles.vue';
   import RouteAdder from './compare/RouteAdder.vue';
@@ -86,24 +88,54 @@
     },
     { immediate: true }
   );
-  // speedRoute of a track once, while its rows stay the same.
-  const shownOf = new WeakMap();
-  const shown = (data) => {
-    if (!shownOf.has(data)) shownOf.set(data, speedRoute(data));
-    return shownOf.get(data);
-  };
+  // speedRoute and prepareRoute of a track once: it stays the same as the charts' readings
+  // come.
+  const trackOf = new WeakMap();
+  function fromTrack(entry) {
+    if (!trackOf.has(entry.track)) {
+      const prepared = prepareRoute(entry.track);
+      // Time from the start: from the route's first reading of any kind.
+      if (Number.isFinite(entry.span?.first)) prepared.start = entry.span.first;
+      if (Number.isFinite(entry.span?.last)) prepared.end = entry.span.last;
+      trackOf.set(entry.track, { shown: speedRoute(entry.track), prepared });
+    }
+    return trackOf.get(entry.track);
+  }
   const mapRoutes = computed(() =>
     picked.value.map((slot) => {
       const entry = compare.routes[slot.id];
+      const ready = entry?.state === 'ready' ? fromTrack(entry) : null;
       return {
         letter: slot.letter,
         id: slot.id,
         route: slot.route,
         state: entry?.state || 'loading',
-        shown: entry?.state === 'ready' ? shown(entry.data) : null,
+        shown: ready?.shown || null,
+        prepared: ready?.prepared || null,
+        entry: entry || null,
       };
     })
   );
+  // The charts' cursor on the map: where each route was at its moment there.
+  const mapCursor = computed(() => {
+    const x = compare.cursor?.x;
+    if (!Number.isFinite(x)) return [];
+    return mapRoutes.value
+      .filter((r) => r.shown?.track.length)
+      .map((r) => {
+        const at = trackAt(r.shown.track, timeAtX(r.prepared, x, compare.align));
+        return at && { letter: r.letter, lngLat: at.lngLat };
+      })
+      .filter(Boolean);
+  });
+  // Pointing at a route on the map: its moment there, on the charts.
+  function onMapPoint(point) {
+    if (!point) return compare.hideCursor('map');
+    const r = mapRoutes.value.find((route) => route.letter === point.letter);
+    const x = r?.prepared && xAtTime(r.prepared, point.t, compare.align);
+    if (Number.isFinite(x)) compare.showCursor(x, 'map');
+    else compare.hideCursor('map');
+  }
   // Whether they went the same way: once every track is in.
   const path = computed(() => {
     if (mapRoutes.value.length < 2 || mapRoutes.value.some((r) => r.state !== 'ready')) {
@@ -407,7 +439,13 @@
             </div>
           </BaseAlert>
           <CompareTiles :tiles="tiles" :loading="statsState === 'loading'" />
-          <CompareMap :routes="mapRoutes" @retry="compare.retry" />
+          <CompareMap
+            :routes="mapRoutes"
+            :cursor="mapCursor"
+            @retry="compare.retry"
+            @point="onMapPoint"
+          />
+          <CompareCharts :routes="mapRoutes" />
         </template>
       </template>
 

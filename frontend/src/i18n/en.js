@@ -615,6 +615,30 @@ export default {
       end: 'Route {letter} ends, {time}',
       fit: 'Show all routes',
     },
+    // The routes' readings over each other (12.3).
+    charts: {
+      title: 'Telemetry',
+      alignedBy: 'Aligned by',
+      by: { distance: 'Distance', time: 'Time from start' },
+      add: 'Add metric',
+      noMore: 'No other metric has readings on these routes.',
+      loading: 'Loading {routes}…',
+      remove: 'Remove {name} from the charts',
+      none: 'None of these routes has readings of {name}.',
+      keys: 'The arrow keys move along the routes; Home and End go to their ends.',
+      label: {
+        distance: '{name} by distance, routes {routes}',
+        time: '{name} by time from the start, routes {routes}',
+      },
+      noGps:
+        "Route {routes} has no GPS positions, so it can't be lined up by distance; lined up by time, it shows. | Routes {routes} have no GPS positions, so they can't be lined up by distance; lined up by time, they show.",
+      noGpsAll: 'None of these routes has GPS positions',
+      noGpsAllText: 'Line them up by time from the start instead.',
+      failed:
+        "Route {routes}: the readings didn't load. | Routes {routes}: the readings didn't load.",
+      empty: 'No metric on the charts',
+      emptyText: 'Add one with “Add metric”.',
+    },
     routeMissing:
       "{n} route of this link isn't among the vehicle's routes, so it was left out. | {n} routes of this link aren't among the vehicle's routes, so they were left out.",
   },

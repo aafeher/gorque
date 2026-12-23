@@ -14,6 +14,12 @@
     compact: { type: Boolean, default: false },
     // The chart's number, for the button's name.
     n: { type: Number, required: true },
+    // Elsewhere (the compare page): the button's words and name, and the empty list's.
+    text: { type: String, default: null },
+    buttonLabel: { type: String, default: null },
+    emptyText: { type: String, default: null },
+    // A plain accent button, as a section's action, instead of the chart's dashed one.
+    plain: { type: Boolean, default: false },
   });
   const emit = defineEmits(['pick']);
   const { t } = useI18n();
@@ -107,17 +113,22 @@
   <div ref="root" class="relative">
     <button
       type="button"
-      class="flex items-center justify-center gap-1 rounded-[3px] border border-dashed border-line-strong text-muted transition-colors hover:border-line-control hover:text-fg"
-      :class="compact ? 'h-[30px] w-[30px]' : 'h-8 px-2 text-[13px]'"
-      :aria-label="t('chart.addMetricLabel')"
-      :title="t('chart.addMetricLabel')"
+      class="flex items-center justify-center transition-colors"
+      :class="[
+        plain
+          ? 'h-8 gap-1.5 rounded px-2.5 text-[13px] font-medium text-accent hover:bg-accent/10'
+          : 'gap-1 rounded-[3px] border border-dashed border-line-strong text-muted hover:border-line-control hover:text-fg',
+        plain ? '' : compact ? 'h-[30px] w-[30px]' : 'h-8 px-2 text-[13px]',
+      ]"
+      :aria-label="buttonLabel || t('chart.addMetricLabel')"
+      :title="buttonLabel || t('chart.addMetricLabel')"
       aria-haspopup="dialog"
       :aria-expanded="open"
       data-add-metric
       @click="open ? close() : show()"
     >
-      <Plus class="h-3.5 w-3.5" aria-hidden="true" />
-      <template v-if="!compact">{{ t('chart.addMetric') }}</template>
+      <Plus :class="plain ? 'h-4 w-4' : 'h-3.5 w-3.5'" aria-hidden="true" />
+      <template v-if="!compact">{{ text || t('chart.addMetric') }}</template>
     </button>
 
     <Transition name="gq-menu">
@@ -188,7 +199,7 @@
             {{
               options.length
                 ? t('chart.picker.none', { query: query.trim() })
-                : t('chart.picker.empty')
+                : emptyText || t('chart.picker.empty')
             }}
           </li>
         </ul>

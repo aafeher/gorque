@@ -603,6 +603,28 @@ export default {
       end: '{letter} út vége: {time}',
       fit: 'Az összes út mutatása',
     },
+    charts: {
+      title: 'Telemetria',
+      alignedBy: 'Igazítás',
+      by: { distance: 'Megtett táv', time: 'Indulástól eltelt idő' },
+      add: 'Metrika hozzáadása',
+      noMore: 'Más mérésnek nincs értéke ezeken az utakon.',
+      loading: 'Betöltés: {routes}…',
+      remove: '{name} eltávolítása a grafikonokról',
+      none: 'Egyik útnak sincs mérése ebből: {name}.',
+      keys: 'A nyílbillentyűk az utak mentén léptetnek, a Home és az End a végükre ugrik.',
+      label: {
+        distance: '{name} a megtett táv szerint, utak: {routes}',
+        time: '{name} az indulástól eltelt idő szerint, utak: {routes}',
+      },
+      noGps:
+        'GPS-pozíció nélkül nem igazítható a megtett táv szerint: {routes}. Idő szerint igazítva látszik.',
+      noGpsAll: 'Egyik útnak sincs GPS-pozíciója',
+      noGpsAllText: 'Igazítsd őket inkább az indulástól eltelt idő szerint.',
+      failed: 'Nem töltődtek be a mérések: {routes}.',
+      empty: 'Nincs metrika a grafikonokon',
+      emptyText: 'Adj hozzá egyet a „Metrika hozzáadása” gombbal.',
+    },
     routeMissing: 'A link {n} útja nincs a jármű útjai között, ezért kimaradt.',
   },
   password: {

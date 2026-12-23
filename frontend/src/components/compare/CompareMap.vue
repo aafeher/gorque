@@ -15,9 +15,10 @@
   import { applyPalette, buildMapStyle, readMapPalette } from '@/components/map/mapStyle';
   import MapControls from '@/components/map/MapControls.vue';
   import BaseEmptyState from '@/components/ui/BaseEmptyState.vue';
+  import RouteSwatch from './RouteSwatch.vue';
   import {
     MAP_LETTERS,
-    ROUTE_LINES,
+    CURSOR_SOURCE,
     compareLayers,
     routeFeatures,
     sourceOf,
@@ -28,8 +29,11 @@
     // [{ letter, id, route (the list's row), state: loading | ready | error, shown
     // (speedRoute of its track, once ready) }], in letter order.
     routes: { type: Array, required: true },
+    // The charts' cursor: [{ letter, lngLat }], where each route was then.
+    cursor: { type: Array, default: () => [] },
   });
-  const emit = defineEmits(['retry']);
+  // point: the route and moment pointed at on the map ({ letter, t }), or null.
+  const emit = defineEmits(['retry', 'point']);
   const { t } = useI18n();
   const { isDark } = useTheme();
 
@@ -84,7 +88,6 @@
       letter: r.letter,
       label: r.route ? `${shortDay.format(r.route.start)} · ${clock.format(r.route.start)}` : '',
       noGps: r.state === 'ready' && !r.shown?.points.length,
-      line: ROUTE_LINES[r.letter],
     }));
   });
 
@@ -115,6 +118,9 @@
     const map = mapInstance.value;
     map.addControl(new maplibregl.ScaleControl(), 'bottom-right');
     map.on('move', spreadSoon);
+    map.on('mousemove', onMapPointer);
+    map.on('click', onMapPointer);
+    map.on('mouseout', onMapLeave);
     map.on('load', () => {
       mapLoaded = true;
       const palette = readMapPalette();
@@ -122,8 +128,10 @@
       const empty = { type: 'FeatureCollection', features: [] };
       for (const letter of MAP_LETTERS)
         map.addSource(sourceOf(letter), { type: 'geojson', data: empty });
+      map.addSource(CURSOR_SOURCE, { type: 'geojson', data: empty });
       for (const layer of compareLayers(palette)) map.addLayer(layer);
       draw();
+      showCursor();
     });
   }
 
@@ -150,6 +158,60 @@
       fitAll(fittedOnce);
       fittedOnce = true;
     }
+  }
+
+  // The charts' cursor: a dot on each route.
+  function showCursor() {
+    const map = mapInstance.value;
+    if (!map || !mapLoaded) return;
+    map.getSource(CURSOR_SOURCE)?.setData({
+      type: 'FeatureCollection',
+      features: props.cursor.map((dot) => ({
+        type: 'Feature',
+        properties: { letter: dot.letter },
+        geometry: { type: 'Point', coordinates: dot.lngLat },
+      })),
+    });
+  }
+  watch(() => props.cursor, showCursor);
+
+  // Pointing at a route (or tapping it): the moment of its nearest fix, within HIT_PX; the
+  // first route of those as near.
+  const HIT_PX = 12;
+  let hoverFrame = 0;
+  let hoverPoint = null;
+  function onMapPointer(event) {
+    hoverPoint = event.point;
+    if (!hoverFrame) hoverFrame = requestAnimationFrame(pickAtPointer);
+  }
+  function onMapLeave() {
+    hoverPoint = null;
+    cancelAnimationFrame(hoverFrame);
+    hoverFrame = 0;
+    setPointed(null);
+  }
+  function pickAtPointer() {
+    hoverFrame = 0;
+    const map = mapInstance.value;
+    if (!map || !hoverPoint) return setPointed(null);
+    let best = null;
+    let bestD2 = HIT_PX * HIT_PX;
+    for (const route of withFix.value) {
+      for (const fix of route.shown.track) {
+        const p = map.project(fix.lngLat);
+        const d2 = (p.x - hoverPoint.x) ** 2 + (p.y - hoverPoint.y) ** 2;
+        if (d2 < bestD2) {
+          bestD2 = d2;
+          best = { letter: route.letter, t: fix.t };
+        }
+      }
+    }
+    setPointed(best);
+  }
+  function setPointed(point) {
+    const canvas = mapInstance.value?.getCanvas();
+    if (canvas) canvas.style.cursor = point ? 'crosshair' : '';
+    emit('point', point);
   }
 
   // The letters where the routes ended: badges, as in the tiles (RouteBadge), named for
@@ -250,6 +312,7 @@
 
   onUnmounted(() => {
     cancelAnimationFrame(spreadFrame);
+    cancelAnimationFrame(hoverFrame);
     ends.forEach((end) => end.marker.remove());
     mapInstance.value?.remove();
     mapInstance.value = null;
@@ -338,18 +401,7 @@
           class="flex items-center gap-1.5 whitespace-nowrap"
           :data-legend-route="item.letter"
         >
-          <svg width="22" height="8" viewBox="0 0 22 8" aria-hidden="true" class="flex-none">
-            <line
-              x1="2"
-              y1="4"
-              x2="20"
-              y2="4"
-              :stroke="`rgb(var(--color-route-${item.letter}))`"
-              :stroke-width="item.line.svg ? 2.5 : 4"
-              :stroke-dasharray="item.line.svg || undefined"
-              stroke-linecap="round"
-            />
-          </svg>
+          <RouteSwatch :letter="item.letter" />
           <span class="font-mono font-semibold text-fg">{{ item.letter.toUpperCase() }}</span>
           <span class="max-sm:sr-only">· {{ item.label }}</span>
           <span v-if="item.noGps" class="text-muted">· {{ t('compare.map.noGpsShort') }}</span>
