@@ -29,11 +29,11 @@
         :aria-label="t('nav.home')"
         @click="navigate"
       >
+        <!-- The letter comes from CSS, so the link's visible text is its name's start. -->
         <span
-          class="flex h-8 w-8 items-center justify-center rounded bg-accent text-base font-bold text-accent-fg"
+          class="flex h-8 w-8 items-center justify-center rounded bg-accent text-base font-bold text-accent-fg before:content-['g']"
           aria-hidden="true"
-          >g</span
-        >
+        ></span>
         <span class="text-base font-semibold">gorque</span>
       </a>
     </router-link>

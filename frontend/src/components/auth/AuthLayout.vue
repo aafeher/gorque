@@ -48,11 +48,11 @@
           aria-label="gorque"
           @click="navigate"
         >
+          <!-- The letter comes from CSS, so the link's visible text is its name. -->
           <span
-            class="flex h-9 w-9 items-center justify-center rounded bg-accent text-lg font-bold text-accent-fg"
+            class="flex h-9 w-9 items-center justify-center rounded bg-accent text-lg font-bold text-accent-fg before:content-['g']"
             aria-hidden="true"
-            >g</span
-          >
+          ></span>
           <span class="text-lg font-semibold tracking-tight">gorque</span>
         </a>
       </router-link>

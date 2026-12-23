@@ -49,15 +49,17 @@
         <ArrowLeft class="h-4 w-4" aria-hidden="true" />
         {{ t('route.header.back') }}
       </button>
-      <p v-if="vehicleName" class="truncate text-xs text-muted">
+      <!-- The link is 24 px tall for a finger (its padding reaches into the gaps around it),
+           the line keeps its height. -->
+      <p v-if="vehicleName" class="flex text-xs text-muted">
         <router-link
           v-if="vehicleId"
           :to="{ path: '/vehicles', query: { vehicle: vehicleId } }"
           data-vehicle-link
-          class="rounded hover:text-fg hover:underline"
+          class="-my-1 block min-w-0 truncate rounded py-1 hover:text-fg hover:underline"
           >{{ vehicleName }}</router-link
         >
-        <template v-else>{{ vehicleName }}</template>
+        <span v-else class="min-w-0 truncate">{{ vehicleName }}</span>
       </p>
       <!-- On small screens the time range goes on a line of its own. -->
       <!-- A new route: the title fades in (7.2). -->
