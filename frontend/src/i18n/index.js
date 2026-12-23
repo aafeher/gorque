@@ -38,18 +38,9 @@ export function say(message) {
   return te(message) ? t(message) : message;
 }
 
-// The server names charts and metrics in English (Torque's names). In another language a
-// known one by its own name, by the metric's Torque code; else the server's.
-const CHART_TITLES = {
-  Speeds: 'speeds',
-  'Engine performance and load': 'engine',
-  'Fuel consumption and efficiency': 'fuel',
-};
+// The server names metrics in English (Torque's names). In another language a known one by
+// its own name, by the metric's Torque code; else the server's.
 export function metricName(key, name) {
   const id = `torque.metric.${key}`;
   return te(id) ? t(id) : name;
-}
-export function chartTitle(title) {
-  const id = CHART_TITLES[title] && `torque.chart.${CHART_TITLES[title]}`;
-  return id && te(id) ? t(id) : title;
 }

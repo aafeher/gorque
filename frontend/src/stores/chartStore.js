@@ -2,35 +2,49 @@ import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import { api } from '@/api/client';
 import { useMapStore } from '@/stores/mapStore';
+import { useLayoutStore } from '@/stores/layoutStore';
 import { seriesPoints } from '@/components/charts/chartSeries';
-import { chartTitle, metricName } from '@/i18n';
+import { locale } from '@/i18n/locale';
+import { metricName } from '@/i18n';
 
-// Used when the server's chart settings cannot be loaded: the first chart the server sends.
-const FALLBACK_CHARTS = [
-  {
-    id: 1,
-    title: 'Speeds',
-    type: 'line',
-    variables: [
-      { key: 'kd', name: 'Speed (OBD)', unit: 'km/h' },
-      { key: 'kff1001', name: 'Speed (GPS)', unit: 'km/h' },
-      { key: 'kff1237', name: 'GPS vs OBD Speed difference', unit: 'km/h' },
-    ],
-  },
+// The metrics of the ready-made layouts (layouts.js PRESETS) as the server names them, for
+// when its list of metrics cannot be loaded: those layouts still work then.
+export const BUILTIN_METRICS = [
+  { key: 'kd', name: 'Speed (OBD)', unit: 'km/h' },
+  { key: 'kff1001', name: 'Speed (GPS)', unit: 'km/h' },
+  { key: 'k4', name: 'Engine Load', unit: '%' },
+  { key: 'kc', name: 'Engine RPM', unit: 'rpm' },
+  { key: 'k5', name: 'Engine Coolant Temperature', unit: '°C' },
+  { key: 'k11', name: 'Throttle Position(Manifold)', unit: '%' },
+  { key: 'kf', name: 'Intake Air Temperature', unit: '°C' },
+  { key: 'k10', name: 'Mass Air Flow Rate', unit: 'g/s' },
+  { key: 'kff125d', name: 'Fuel flow rate/hour', unit: 'l/hr' },
+  { key: 'kff1207', name: 'Litres Per 100 Kilometer (Instant)', unit: 'l/100km' },
+  { key: 'kff1208', name: 'Trip average Litres/100 KM', unit: 'l/100km' },
+  { key: 'k6', name: 'Fuel Trim Bank 1 Short Term', unit: '%' },
+  { key: 'k7', name: 'Fuel Trim Bank 1 Long Term', unit: '%' },
+  { key: 'kff126b', name: 'Fuel Remaining (Calculated from vehicle profile)', unit: '%' },
 ];
+
+// Torque writes some names without a space before the bracket: "Engine Load(Absolute)".
+export const tidyName = (name) => String(name || '').replace(/(\S)\(/g, '$1 (');
+
+// A reading the charts can draw: a number.
+const isReading = (value) => value !== null && value !== '' && Number.isFinite(Number(value));
 
 export const useChartStore = defineStore('chart', () => {
   const chartData = ref({});
   const initialized = ref(false);
   const loading = ref(false);
   const error = ref(null);
-  const chartConfigurations = ref(FALLBACK_CHARTS);
+  // Every metric the server knows: { key, name, unit }, its names in English.
+  const metricList = ref(BUILTIN_METRICS);
   const currentDeviceId = ref(null);
   const currentSessionId = ref(null);
   const configLoading = ref(false);
-  // Without its chart settings the page still shows the speed chart (FALLBACK_CHARTS).
+  // Without the server's list the charts know the ready-made layouts' metrics only.
   const configError = ref(null);
-  // The chart settings are the same for every route: loaded once, again only after a failure.
+  // The list is the same for every route: loaded once, again only after a failure.
   const configLoaded = ref(false);
 
   // The time of every reading of the route (epoch ms, oldest first): where the shared cursor
@@ -42,19 +56,55 @@ export const useChartStore = defineStore('chart', () => {
       .sort((a, b) => a - b)
   );
 
-  // Each chart with its series: { id, title, type, series: [{ key, name, unit, data }] }. The
-  // server's English names, in the language on show where there is a name for them.
-  const allChartSeries = computed(() =>
-    chartConfigurations.value.map((chart) => ({
-      id: chart.id,
-      title: chartTitle(chart.title),
-      type: chart.type || 'line',
-      series: (chart.variables || []).map((variable) => ({
-        key: variable.key,
-        name: metricName(variable.key, variable.name),
-        unit: variable.unit || '',
-        data: seriesPoints(chartData.value, variable.key),
-      })),
+  // The metrics by key, named in the language on show where there is a name for them (else
+  // the server's English one). A key the list lacks is named by itself.
+  const catalogue = computed(() => {
+    const byKey = new Map();
+    for (const metric of metricList.value) {
+      if (!metric?.key) continue;
+      byKey.set(metric.key, {
+        key: metric.key,
+        name: metricName(metric.key, tidyName(metric.name || metric.key)),
+        unit: metric.unit || '',
+      });
+    }
+    return byKey;
+  });
+  const metricOf = (key) => catalogue.value.get(key) || { key, name: key, unit: '' };
+  const unitOf = (key) => metricOf(key).unit;
+
+  // The metrics with a reading somewhere on this route, by name: what "+ metric" offers.
+  const presentKeys = computed(() => {
+    const keys = new Set();
+    for (const row of Object.values(chartData.value)) {
+      for (const key in row) if (!keys.has(key) && isReading(row[key])) keys.add(key);
+    }
+    return keys;
+  });
+  const available = computed(() => {
+    const collator = new Intl.Collator(locale.value);
+    return [...catalogue.value.values()]
+      .filter((metric) => presentKeys.value.has(metric.key))
+      .sort((a, b) => collator.compare(a.name, b.name));
+  });
+
+  // Each metric's points, worked out once a route, when a chart first asks for them.
+  const pointsOf = computed(() => {
+    const rows = chartData.value;
+    const cache = new Map();
+    return (key) => {
+      if (!cache.has(key)) cache.set(key, seriesPoints(rows, key));
+      return cache.get(key);
+    };
+  });
+
+  // The panels of the layout on show, each with its series: { id, series: [{ key, name,
+  // unit, data }] }.
+  const layout = useLayoutStore();
+  const panelSeries = computed(() =>
+    layout.panels.map((panel) => ({
+      id: panel.id,
+      series: panel.metrics.map((key) => ({ ...metricOf(key), data: pointsOf.value(key) })),
     }))
   );
 
@@ -64,16 +114,15 @@ export const useChartStore = defineStore('chart', () => {
     configError.value = null;
     try {
       const data = await api.getConfiguration();
-      const charts = data?.configuration?.charts;
-      if (Array.isArray(charts) && charts.length) {
-        chartConfigurations.value = charts;
+      const metrics = data?.configuration?.metrics;
+      if (Array.isArray(metrics) && metrics.length) {
+        metricList.value = metrics;
         configLoaded.value = true;
       } else {
-        chartConfigurations.value = FALLBACK_CHARTS;
+        throw new Error('The server sent no metrics');
       }
     } catch (err) {
       configError.value = err;
-      chartConfigurations.value = FALLBACK_CHARTS;
     } finally {
       configLoading.value = false;
     }
@@ -119,9 +168,12 @@ export const useChartStore = defineStore('chart', () => {
 
   return {
     chartData,
-    allChartSeries,
+    panelSeries,
+    available,
+    presentKeys,
+    metricOf,
+    unitOf,
     times,
-    chartConfigurations,
     initialized,
     loading,
     error,

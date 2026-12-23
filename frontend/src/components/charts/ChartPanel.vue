@@ -1,14 +1,7 @@
 <script setup>
-  import {
-    computed,
-    nextTick,
-    onBeforeUnmount,
-    onMounted,
-    reactive,
-    ref,
-    shallowRef,
-    watch,
-  } from 'vue';
+  // One chart's plot (R9b's panel draws the metrics' chips above it): the readings over time,
+  // the shared cursor with each metric's reading, the picked stretch as its zoom.
+  import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
   import { useI18n } from 'vue-i18n';
   import VueApexCharts from 'vue3-apexcharts';
   import { useCursorStore } from '@/stores/cursorStore';
@@ -19,13 +12,15 @@
     formatValue,
     readingsByTime,
     seriesColor,
-    sharedUnit,
+    seriesNames,
   } from './chartTheme';
   import { nearestTime } from './chartSeries';
 
   const props = defineProps({
-    // { id, title, series: [{ key, name, unit, data }] } from the chart store
+    // { id, series: [{ key, name, unit, data }] }: a panel of the chart store's panelSeries
     chart: { type: Object, required: true },
+    // What the chart shows, for its accessible name: its metrics' names.
+    label: { type: String, required: true },
     // readChartPalette() of the current theme, plus { dark }
     palette: { type: Object, required: true },
     // The time of every reading of the route (epoch ms, oldest first): where the cursor stops.
@@ -33,29 +28,17 @@
   });
 
   const { t } = useI18n();
-  const titleId = computed(() => `chart-${props.chart.id}-title`);
-  const unit = computed(() => sharedUnit(props.chart.series));
-
-  // Metrics switched off in the legend, by key. Kept while the panel stays, also across routes.
-  const hidden = reactive(new Set());
-  const isShown = (s) => !hidden.has(s.key);
   const plot = ref(null);
-  // ApexCharts goes back to the whole route when its series change; the picked stretch
-  // comes back after the redraw (syncZoom).
-  function toggle(s) {
-    if (hidden.has(s.key)) hidden.delete(s.key);
-    else hidden.add(s.key);
-  }
 
-  // The options follow the theme and the data only: new options would undo a zoom, so
-  // switching a metric off changes the series alone.
+  // The options follow the theme, the metrics and their units. ApexCharts goes back to the
+  // whole route when they change; the picked stretch comes back after the redraw (syncZoom).
   const options = computed(() =>
     chartOptions({ chart: props.chart, palette: props.palette, isDark: props.palette.dark })
   );
-  // A metric switched off keeps its place (and so its colour) with no points.
-  const series = computed(() =>
-    props.chart.series.map((s) => ({ name: s.name, data: isShown(s) ? s.data : [] }))
-  );
+  const series = computed(() => {
+    const names = seriesNames(props.chart.series);
+    return props.chart.series.map((s, i) => ({ name: names[i], data: s.data }));
+  });
   const readings = computed(() => readingsByTime(props.chart.series));
 
   // The shared cursor (6.2): one moment of the route, shown on every chart and on the map.
@@ -72,11 +55,12 @@
       scale.value = null;
       return;
     }
+    // The range of each metric: that of its axis (with two units, the left or the right one).
     scale.value = {
       minX: g.minX,
       maxX: g.maxX,
-      minY: g.minYArr?.[0] ?? g.minY,
-      maxY: g.maxYArr?.[0] ?? g.maxY,
+      minYs: g.minYArr || [g.minY],
+      maxYs: g.maxYArr || [g.maxY],
       left: g.translateX,
       top: g.translateY,
       width: g.gridWidth,
@@ -114,6 +98,7 @@
     }
   }
   watch(() => rangeStore.range, syncZoom);
+  // Also on the first draw: a chart that joins (a metric split off) shows the picked stretch.
   function onUpdated() {
     readScaleSoon();
     syncZoom();
@@ -151,8 +136,12 @@
 
   const xOf = (t, s) =>
     s.maxX > s.minX ? s.left + ((t - s.minX) / (s.maxX - s.minX)) * s.width : s.left + s.width / 2;
-  const yOf = (v, s) =>
-    s.maxY > s.minY ? s.top + s.height - ((v - s.minY) / (s.maxY - s.minY)) * s.height : null;
+  // ApexCharts keeps the range of each series (that of its axis), not of each axis.
+  function yOf(v, s, i) {
+    const min = s.minYs[i] ?? s.minYs[0];
+    const max = s.maxYs[i] ?? s.maxYs[0];
+    return max > min ? s.top + s.height - ((v - min) / (max - min)) * s.height : null;
+  }
 
   // The cursor on this chart: a line at its time, a dot on each shown metric with a reading
   // then, and the readings. Nothing when the moment is outside what the chart shows. A
@@ -165,10 +154,10 @@
     const reading = nearestTime(props.times, t) ?? t;
     const rows = props.chart.series
       .map((metric, i) => ({ metric, i }))
-      .filter(({ metric }) => metric.data.length && isShown(metric))
+      .filter(({ metric }) => metric.data.length)
       .map(({ metric, i }) => {
         const value = readings.value[i].get(reading) ?? null;
-        const y = value === null ? null : yOf(value, s);
+        const y = value === null ? null : yOf(value, s, i);
         return {
           key: metric.key,
           name: metric.name,
@@ -308,7 +297,7 @@
   // with the same colour keys.
   const COMPACT_PX = 480;
 
-  const label = computed(() => t('chart.label', { title: props.chart.title }));
+  const label = computed(() => t('chart.label', { title: props.label }));
   const valueText = computed(() => {
     if (!at.value) return t('chart.noMoment');
     const parts = at.value.rows.map(
@@ -324,53 +313,10 @@
 </script>
 
 <template>
-  <section :aria-labelledby="titleId" class="gq-chart gq-enter" :data-chart="chart.id">
-    <header class="flex flex-wrap items-baseline gap-x-4 gap-y-1.5">
-      <h3 :id="titleId" class="text-[13px] font-semibold text-fg">{{ chart.title }}</h3>
-      <ul class="flex flex-wrap items-center gap-x-1 gap-y-0.5" :aria-label="t('chart.metrics')">
-        <li v-for="(s, i) in chart.series" :key="s.key">
-          <button
-            type="button"
-            class="inline-flex min-h-[24px] items-center gap-1.5 rounded-sm px-1.5 py-1 text-xs transition-colors disabled:cursor-default"
-            :class="
-              !s.data.length
-                ? 'text-faint'
-                : isShown(s)
-                  ? 'text-muted hover:bg-raised hover:text-fg'
-                  : 'text-faint hover:bg-raised hover:text-muted'
-            "
-            :aria-pressed="s.data.length ? String(isShown(s)) : undefined"
-            :disabled="!s.data.length"
-            :title="
-              !s.data.length
-                ? t('chart.noReadings')
-                : isShown(s)
-                  ? t('chart.hide', { name: s.name })
-                  : t('chart.show', { name: s.name })
-            "
-            :data-metric="s.key"
-            @click="toggle(s)"
-          >
-            <span
-              class="h-0.5 w-3 shrink-0 rounded-full"
-              :style="{ background: seriesColor(palette, i) }"
-              :class="{ 'opacity-25': !s.data.length || !isShown(s) }"
-              aria-hidden="true"
-            />
-            <span :class="{ 'line-through decoration-faint': s.data.length && !isShown(s) }">{{
-              s.name
-            }}</span>
-            <span v-if="s.unit && !unit" class="font-mono text-[11px] text-subtle">{{
-              s.unit
-            }}</span>
-            <span v-if="!s.data.length" class="text-[11px]">{{ t('chart.noData') }}</span>
-          </button>
-        </li>
-      </ul>
-    </header>
+  <div class="gq-chart" :data-chart="chart.id">
     <div
       ref="area"
-      class="relative mt-2 h-[240px] rounded-sm sm:h-[280px]"
+      class="relative h-[200px] rounded-sm sm:h-[240px]"
       role="slider"
       tabindex="0"
       :aria-label="label"
@@ -400,7 +346,7 @@
         type="line"
         :options="options"
         :series="series"
-        @mounted="readScaleSoon"
+        @mounted="onUpdated"
         @updated="onUpdated"
         @zoomed="onZoomed"
         @scrolled="onScrolled"
@@ -468,7 +414,7 @@
         </div>
       </div>
     </div>
-  </section>
+  </div>
 </template>
 
 <style>

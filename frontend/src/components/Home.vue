@@ -172,13 +172,11 @@
             />
           </section>
 
+          <!-- The charts, laid out as the user likes (R9b); DataChart has the heading. -->
           <section
             aria-labelledby="telemetry-title"
-            class="rounded-lg border border-line bg-surface p-4 shadow-sm"
+            class="rounded-lg border border-line bg-surface p-3 shadow-sm sm:p-4"
           >
-            <h2 id="telemetry-title" class="mb-3 text-[15px] font-semibold text-fg">
-              {{ t('route.telemetry') }}
-            </h2>
             <DataChart
               :selected-device-id="selectedDeviceId"
               :selected-session-id="currentItem.id"

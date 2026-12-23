@@ -11,6 +11,9 @@
     label: { type: String, required: true },
     // right: beside the rail, growing upwards from the trigger's bottom edge; down: under it.
     placement: { type: String, default: 'down', validator: (v) => ['right', 'down'].includes(v) },
+    // Down: the panel's edge in line with the trigger's: end (right edges), start (left
+    // edges), or auto (start, unless the panel would leave the window on the right).
+    align: { type: String, default: 'end', validator: (v) => ['end', 'start', 'auto'].includes(v) },
     // Width and offset of the panel, e.g. 'w-64 ml-[22px]'.
     panelClass: { type: String, default: '' },
     // The item focused on opening: the checked one (a menu of choices, like the theme) or the
@@ -26,13 +29,19 @@
   const root = ref(null);
   const panel = ref(null);
   const route = useRoute();
+  const side = ref(props.align === 'start' ? 'start' : 'end');
 
   const items = () => [...(panel.value?.querySelectorAll('[role^="menuitem"]') || [])];
   const triggerEl = () => root.value?.querySelector('[aria-haspopup="menu"]');
 
   async function show() {
+    if (props.align === 'auto') side.value = 'start';
     open.value = true;
     await nextTick();
+    if (props.align === 'auto' && panel.value) {
+      const left = triggerEl()?.getBoundingClientRect().left ?? 0;
+      if (left + panel.value.offsetWidth > window.innerWidth - 8) side.value = 'end';
+    }
     const list = items();
     const checked =
       props.initialFocus === 'checked' &&
@@ -95,7 +104,9 @@
         :aria-label="label"
         class="absolute z-50 rounded-lg border border-line bg-surface py-1 shadow-lg"
         :class="[
-          placement === 'right' ? 'bottom-0 left-full' : 'right-0 top-full mt-2',
+          placement === 'right'
+            ? 'bottom-0 left-full'
+            : ['top-full mt-2', side === 'start' ? 'left-0' : 'right-0'],
           panelClass,
         ]"
         @keydown="onKeydown"

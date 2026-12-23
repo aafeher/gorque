@@ -67,6 +67,27 @@ export function sharedUnit(series) {
   return units.size === 1 ? [...units][0] : '';
 }
 
+// A chart's units in the order its metrics bring them, each with its metrics' indices: one
+// axis each, the first on the left, the next on the right (layouts.js keeps it to two).
+export function unitGroups(series) {
+  const groups = [];
+  series.forEach((s, i) => {
+    const unit = s.unit || '';
+    const group = groups.find((g) => g.unit === unit);
+    if (group) group.indices.push(i);
+    else groups.push({ unit, indices: [i] });
+  });
+  return groups;
+}
+
+// The names ApexCharts knows the series by (and the CSV export's columns): the metrics'
+// names, made unique with the key where two are the same, as the axes find series by name.
+export function seriesNames(series) {
+  const count = new Map();
+  for (const s of series) count.set(s.name, (count.get(s.name) || 0) + 1);
+  return series.map((s) => (count.get(s.name) > 1 ? `${s.name} (${s.key})` : s.name));
+}
+
 const clock = dateFormat({
   hour: '2-digit',
   minute: '2-digit',
@@ -130,11 +151,30 @@ const DATE_LABELS = {
  * draws it, so it can show the same moment on every chart and on the map.
  */
 export function chartOptions({ chart, palette, isDark }) {
-  const unit = sharedUnit(chart.series);
+  const groups = unitGroups(chart.series);
+  const names = seriesNames(chart.series);
   // Read here, so a computed holding these options makes them again for a new language.
   const code = locale.value;
   const twelve = hourClock.value === '12';
   const axisText = { colors: palette.subtle, fontFamily: palette.mono, fontSize: '11px' };
+  const axisTitle = (unit) =>
+    unit
+      ? {
+          text: unit,
+          style: {
+            color: palette.subtle,
+            fontFamily: palette.mono,
+            fontSize: '11px',
+            fontWeight: 400,
+          },
+        }
+      : { text: undefined };
+  const yAxis = (group, i) => ({
+    ...(groups.length > 1 && { seriesName: group.indices.map((n) => names[n]), opposite: i > 0 }),
+    forceNiceScale: true,
+    labels: { formatter: formatTick, style: axisText, minWidth: 32 },
+    title: axisTitle(group.unit),
+  });
 
   return {
     chart: {
@@ -191,7 +231,7 @@ export function chartOptions({ chart, palette, isDark }) {
       strokeDashArray: 0,
       xaxis: { lines: { show: false } },
       yaxis: { lines: { show: true } },
-      padding: { top: 0, right: 12, bottom: 0, left: 4 },
+      padding: { top: 0, right: groups.length > 1 ? 4 : 12, bottom: 0, left: 4 },
     },
     xaxis: {
       type: 'datetime',
@@ -216,21 +256,8 @@ export function chartOptions({ chart, palette, isDark }) {
       crosshairs: { show: false },
       tooltip: { enabled: false },
     },
-    yaxis: {
-      forceNiceScale: true,
-      labels: { formatter: formatTick, style: axisText, minWidth: 32 },
-      title: unit
-        ? {
-            text: unit,
-            style: {
-              color: palette.subtle,
-              fontFamily: palette.mono,
-              fontSize: '11px',
-              fontWeight: 400,
-            },
-          }
-        : { text: undefined },
-    },
+    // One unit: one axis for every metric. Two: an axis each, the metrics found by name.
+    yaxis: groups.length > 1 ? groups.map(yAxis) : yAxis(groups[0] || { unit: '' }, 0),
     states: {
       hover: { filter: { type: 'none' } },
       active: { filter: { type: 'none' } },

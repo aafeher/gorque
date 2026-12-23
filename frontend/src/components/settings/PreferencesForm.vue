@@ -1,12 +1,14 @@
 <script setup>
-  // Preferences (R15): language, theme and time format, each a segmented control that
-  // applies at once, on this device, with a toast that says what changed (in the language
-  // now on show). The default chart layout joins when chart layouts exist (11.2).
+  // Preferences (R15): language, theme and time format, each a segmented control, and the
+  // chart layout a new route opens with (11.2), a list. Each applies at once, on this device,
+  // with a toast that says what changed (in the language now on show).
   import { computed } from 'vue';
   import { useI18n } from 'vue-i18n';
+  import { ChevronDown } from '@lucide/vue';
   import { useTheme } from '@/composables/useTheme';
   import { hourClock, setHourClock } from '@/i18n/locale';
   import { useToastStore } from '@/stores/toastStore';
+  import { DEFAULT_CHOICES, useLayoutStore } from '@/stores/layoutStore';
   import LanguageSwitch from '../shell/LanguageSwitch.vue';
   import BaseSegmented from '../ui/BaseSegmented.vue';
 
@@ -36,6 +38,25 @@
     setHourClock(next);
     confirm(() =>
       t('settings.preferences.clockSet', { clock: t(`settings.preferences.h${next}`) })
+    );
+  }
+
+  // The custom layout is there to pick once one exists (or when it is the choice already).
+  const layout = useLayoutStore();
+  const layoutName = (id) =>
+    id === 'last' ? t('settings.preferences.layoutLast') : t(`chart.layout.${id}`);
+  const layouts = computed(() =>
+    DEFAULT_CHOICES.filter(
+      (id) => id !== 'custom' || layout.custom || layout.preference === 'custom'
+    ).map((value) => ({ value, label: layoutName(value) }))
+  );
+  function onLayout(event) {
+    const next = event.target.value;
+    layout.setPreference(next);
+    confirm(() =>
+      next === 'last'
+        ? t('settings.preferences.layoutSetLast')
+        : t('settings.preferences.layoutSet', { name: layoutName(next) })
     );
   }
 
@@ -74,6 +95,33 @@
         :model-value="hourClock"
         @update:model-value="onClock"
       />
+    </div>
+    <div :class="rows" data-preference="layout">
+      <div class="min-w-0 flex-[1_1_240px]">
+        <label for="preference-layout" class="block font-medium text-fg">{{
+          t('settings.preferences.layout')
+        }}</label>
+        <p id="preference-layout-hint" class="text-[13px] text-muted">
+          {{ t('settings.preferences.layoutHint') }}
+        </p>
+      </div>
+      <div class="relative">
+        <select
+          id="preference-layout"
+          class="h-10 min-w-[160px] cursor-pointer appearance-none rounded border border-line-strong bg-raised pl-3 pr-9 text-sm text-fg transition-colors hover:bg-raised-hover"
+          aria-describedby="preference-layout-hint"
+          :value="layout.preference"
+          @change="onLayout"
+        >
+          <option v-for="option in layouts" :key="option.value" :value="option.value">
+            {{ option.label }}
+          </option>
+        </select>
+        <ChevronDown
+          class="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
+          aria-hidden="true"
+        />
+      </div>
     </div>
   </div>
 </template>
