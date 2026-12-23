@@ -1,6 +1,7 @@
 // The base map: OpenFreeMap vector tiles (OpenMapTiles schema, no key needed) drawn with
 // our own quiet style, coloured from the theme tokens (--color-map-* in tokens.css), so the
 // route stays the loudest thing on it. No sprite: no icons, road shields or POIs.
+import { cssToken } from '../../composables/cssTokens.js';
 
 export const TILES_URL = 'https://tiles.openfreemap.org/planet';
 export const GLYPHS_URL = 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf';
@@ -37,12 +38,12 @@ const TOKENS = {
   routeD: 'route-d',
 };
 
-// The palette for the theme in force: colours read from the CSS variables on <html>.
+// The palette for the theme in force: colours from the CSS variables on <html> (read once a
+// theme).
 export function readMapPalette(element = document.documentElement) {
-  const styles = getComputedStyle(element);
   const palette = {};
   for (const [key, token] of Object.entries(TOKENS)) {
-    const channels = styles.getPropertyValue(`--color-${token}`).trim().split(/\s+/);
+    const channels = cssToken(`--color-${token}`, element).split(/\s+/);
     palette[key] = channels.length === 3 ? `rgb(${channels.join(', ')})` : '#808080';
   }
   return palette;

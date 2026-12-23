@@ -3,6 +3,7 @@
 // (i18n/locale.js), so they follow a language change too.
 import { dateFormat, hourClock, locale, numberFormat } from '../../i18n/locale.js';
 import { t } from '../../i18n/index.js';
+import { cssToken } from '../../composables/cssTokens.js';
 
 // Series colours, in this fixed order: slot n is the chart's nth metric. The order was
 // checked for colour-blind separation of neighbours in both themes; a metric past the
@@ -16,10 +17,9 @@ export function channelsToHex(channels) {
   return '#' + parts.map((n) => Math.round(n).toString(16).padStart(2, '0')).join('');
 }
 
-// The current theme's values, read from the root element's custom properties.
+// The current theme's values, from the root element's custom properties (read once a theme).
 export function readChartPalette(root = document.documentElement) {
-  const style = getComputedStyle(root);
-  const token = (name) => style.getPropertyValue(name).trim();
+  const token = (name) => cssToken(name, root);
   const color = (name) => channelsToHex(token(`--color-${name}`));
   return {
     fg: color('fg'),

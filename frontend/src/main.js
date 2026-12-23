@@ -6,8 +6,11 @@ import { i18n } from './i18n';
 import '@fontsource-variable/inter';
 import '@fontsource-variable/jetbrains-mono';
 import './assets/main.css';
+import { primeCssTokens } from './composables/cssTokens';
 
 document.title = import.meta.env.VITE_APP_TITLE;
+// The theme's colours, read while the page is still empty (the charts and the map use them).
+primeCssTokens();
 
 const pinia = createPinia();
 
