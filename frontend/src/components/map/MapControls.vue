@@ -15,6 +15,10 @@
     // The MapLibre map (null until it exists).
     map: { type: Object, default: null },
     fullscreen: { type: Boolean, default: false },
+    // What "fit" shows (the route, or all the routes compared).
+    fitLabel: { type: String, default: null },
+    // The phones' layers menu: only where the route has layers to show.
+    layers: { type: Boolean, default: true },
   });
   const emit = defineEmits(['fit', 'toggle-fullscreen']);
   const { t } = useI18n();
@@ -72,7 +76,7 @@
       },
     ],
     [
-      { id: 'fit', icon: Route, label: t('map.fit'), run: () => emit('fit') },
+      { id: 'fit', icon: Route, label: props.fitLabel || t('map.fit'), run: () => emit('fit') },
       {
         id: 'fullscreen',
         icon: props.fullscreen ? Minimize : Maximize,
@@ -129,7 +133,12 @@
           {{ button.label }}
         </span>
       </div>
-      <BaseMenu v-if="index === 1" :label="t('map.layers')" panel-class="w-44" class="md:hidden">
+      <BaseMenu
+        v-if="index === 1 && layers"
+        :label="t('map.layers')"
+        panel-class="w-44"
+        class="md:hidden"
+      >
         <template #trigger="{ attrs }">
           <div class="group relative">
             <button

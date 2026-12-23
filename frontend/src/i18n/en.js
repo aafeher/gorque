@@ -597,6 +597,24 @@ export default {
     spread: 'differ by {value}',
     same: 'the same',
     statsFailed: "Couldn't load the routes' figures.",
+    // Whether the routes went the same way (12.2).
+    path: {
+      same: 'Same path · {n} routes',
+      some: 'Same path: {routes}',
+      different: 'Different paths',
+      why: 'Routes on the same path keep within about 100 m of each other for at least 90% of the way.',
+    },
+    map: {
+      title: 'The routes on the map',
+      legend: "Each route's line",
+      loading: 'Loading route {routes}… | Loading routes {routes}…',
+      failed: "Route {routes} didn't load. | Routes {routes} didn't load.",
+      noGps: 'None of these routes has GPS positions',
+      noGpsText: 'Torque recorded no position on them, so there is nothing to draw.',
+      noGpsShort: 'no GPS',
+      end: 'Route {letter} ends, {time}',
+      fit: 'Show all routes',
+    },
     routeMissing:
       "{n} route of this link isn't among the vehicle's routes, so it was left out. | {n} routes of this link aren't among the vehicle's routes, so they were left out.",
   },

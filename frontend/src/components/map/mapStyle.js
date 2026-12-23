@@ -30,6 +30,11 @@ const TOKENS = {
   speed3: 'speed-3',
   speed4: 'speed-4',
   speed5: 'speed-5',
+  // The routes compared (R17), one colour for each letter.
+  routeA: 'route-a',
+  routeB: 'route-b',
+  routeC: 'route-c',
+  routeD: 'route-d',
 };
 
 // The palette for the theme in force: colours read from the CSS variables on <html>.

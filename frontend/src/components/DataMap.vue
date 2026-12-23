@@ -1,9 +1,10 @@
 <script setup>
-  import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue';
+  import { computed, nextTick, onUnmounted, ref, shallowRef, watch } from 'vue';
   import { useI18n } from 'vue-i18n';
   import { LoaderCircle, Map as MapIcon, MapPinOff } from '@lucide/vue';
   import { useMapStore } from '@/stores/mapStore';
   import { useTheme } from '@/composables/useTheme';
+  import { useFullscreen } from '@/composables/useFullscreen';
   import { dateFormat, hourClock, locale, numberFormat } from '@/i18n/locale';
   import {
     DIMMED,
@@ -32,6 +33,7 @@
   import BaseProgress from '@/components/ui/BaseProgress.vue';
   import maplibregl from 'maplibre-gl';
   import 'maplibre-gl/dist/maplibre-gl.css';
+  import '@/assets/map.css';
 
   const props = defineProps({
     selectedDeviceId: {
@@ -189,53 +191,18 @@
       });
   }
 
-  // Full screen: the browser's own where it can do it for an element; otherwise (iPhone
-  // Safari) the map covers the window, and Escape or the button brings it back.
-  const fullscreen = ref(false);
-  const coversWindow = ref(false);
+  // Full screen (the browser's, or the map over the window).
+  const { fullscreen, coversWindow, toggleFullscreen } = useFullscreen(root, () =>
+    nextTick(() => mapInstance.value?.resize())
+  );
 
-  function onFullscreenChange() {
-    fullscreen.value = !!root.value && document.fullscreenElement === root.value;
-    resizeSoon();
-  }
-  function onKeydown(event) {
-    if (event.key === 'Escape' && coversWindow.value) setCoversWindow(false);
-  }
-  function setCoversWindow(on) {
-    coversWindow.value = on;
-    fullscreen.value = on;
-    document.body.style.overflow = on ? 'hidden' : '';
-    if (on) window.addEventListener('keydown', onKeydown);
-    else window.removeEventListener('keydown', onKeydown);
-    resizeSoon();
-  }
-  async function toggleFullscreen() {
-    if (coversWindow.value) return setCoversWindow(false);
-    if (document.fullscreenElement) return document.exitFullscreen();
-    if (document.fullscreenEnabled && root.value?.requestFullscreen) {
-      try {
-        await root.value.requestFullscreen();
-        return;
-      } catch {
-        // Refused (no user gesture, iframe policy): cover the window instead.
-      }
-    }
-    setCoversWindow(true);
-  }
-  function resizeSoon() {
-    nextTick(() => mapInstance.value?.resize());
-  }
-
-  onMounted(() => document.addEventListener('fullscreenchange', onFullscreenChange));
   onUnmounted(() => {
     clearTimeout(panFit);
-    document.removeEventListener('fullscreenchange', onFullscreenChange);
     cancelAnimationFrame(hoverFrame);
     cursor.hide('map');
     cursorMarker?.remove();
     marks.clear();
     replay.reset();
-    if (coversWindow.value) setCoversWindow(false);
     if (mapInstance.value) {
       mapInstance.value.remove();
       mapInstance.value = null;
@@ -695,37 +662,7 @@
 </template>
 
 <style>
-  /* What MapLibre draws itself (scale, attribution) in the theme's colours, and the route's
-     start and end markers. */
-  .gq-map {
-    background: rgb(var(--color-map-land));
-    font-family: var(--font-sans);
-  }
-  .gq-map .maplibregl-ctrl.maplibregl-ctrl-attrib,
-  .gq-map .maplibregl-ctrl-attrib.maplibregl-compact {
-    background: rgb(var(--color-surface) / 0.85);
-    color: rgb(var(--color-muted));
-  }
-  .gq-map .maplibregl-ctrl-attrib a {
-    color: rgb(var(--color-muted));
-  }
-  .gq-map .maplibregl-ctrl-attrib a:hover {
-    color: rgb(var(--color-fg));
-  }
-  .gq-map .maplibregl-ctrl-attrib-button {
-    background-color: rgb(var(--color-surface) / 0.85);
-  }
-  .gq-map .maplibregl-ctrl-scale {
-    background: rgb(var(--color-surface) / 0.8);
-    border-color: rgb(var(--color-muted));
-    color: rgb(var(--color-fg-secondary));
-  }
-  /* The "i" is a dark SVG: invert it on the dark theme (white ends up near the surface). */
-  .dark .gq-map .maplibregl-ctrl-attrib-button {
-    background-color: rgb(255 255 255 / 0.85);
-    filter: invert(0.85);
-  }
-
+  /* The route's start and end markers. */
   .gq-marker {
     display: flex;
     align-items: center;

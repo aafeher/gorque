@@ -2,8 +2,9 @@
   // Routes side by side (12, R17): two to four routes of one vehicle, each under a letter of
   // its own (A–D) with its colour. The routes are in the URL (?vehicle=…&a=…&b=…), so Back, a
   // reload or a link shows the same ones. Here the routes as chips (each a link to its route,
-  // each removable), "Add route", and their figures next to each other.
-  import { computed, nextTick, onMounted, ref, watch } from 'vue';
+  // each removable), "Add route", their figures next to each other, and all of them on one
+  // map, with whether they went the same way.
+  import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
   import { useI18n } from 'vue-i18n';
   import { useRoute, useRouter } from 'vue-router';
   import { Activity, Car, Check, ChevronDown, CircleAlert, X } from '@lucide/vue';
@@ -12,11 +13,14 @@
   import { numberFormat } from '@/i18n/locale';
   import { useRouteIndexStore } from '@/stores/routeIndexStore';
   import { useToastStore } from '@/stores/toastStore';
+  import { useCompareStore } from '@/stores/compareStore';
+  import { speedRoute } from './map/routeSpeed';
   import BaseAlert from './ui/BaseAlert.vue';
   import BaseButton from './ui/BaseButton.vue';
   import BaseEmptyState from './ui/BaseEmptyState.vue';
   import BaseMenu from './ui/BaseMenu.vue';
   import BaseSkeleton from './ui/BaseSkeleton.vue';
+  import CompareMap from './compare/CompareMap.vue';
   import CompareTiles from './compare/CompareTiles.vue';
   import RouteAdder from './compare/RouteAdder.vue';
   import RouteBadge from './compare/RouteBadge.vue';
@@ -28,6 +32,7 @@
     withRoute,
     withoutLetter,
   } from './compare/compareRoutes';
+  import { pathVerdict } from './compare/comparePaths';
   import { routeFigures } from './routes/routeFormat';
 
   defineProps({
@@ -41,6 +46,7 @@
   const router = useRouter();
   const toasts = useToastStore();
   const index = useRouteIndexStore();
+  const compare = useCompareStore();
 
   const vehicles = computed(() => index.vehicles || []);
   const vehicleId = computed(() => (route.query.vehicle ? String(route.query.vehicle) : null));
@@ -66,6 +72,56 @@
     })
   );
   const tiles = computed(() => compareTiles(slots.value, stats.value));
+
+  // The routes' tracks, for the map: loaded once the vehicle's routes say they are its own.
+  watch(
+    () => [vehicle.value?.DeviceID, routes.value, slots.value.map((slot) => slot.id).join()],
+    ([device]) => {
+      if (!device || !routes.value) return;
+      const ids = slots.value.map((slot) => slot.id);
+      compare.open(
+        device,
+        ids.filter((id) => routes.value.some((r) => r.id === id))
+      );
+    },
+    { immediate: true }
+  );
+  // speedRoute of a track once, while its rows stay the same.
+  const shownOf = new WeakMap();
+  const shown = (data) => {
+    if (!shownOf.has(data)) shownOf.set(data, speedRoute(data));
+    return shownOf.get(data);
+  };
+  const mapRoutes = computed(() =>
+    picked.value.map((slot) => {
+      const entry = compare.routes[slot.id];
+      return {
+        letter: slot.letter,
+        id: slot.id,
+        route: slot.route,
+        state: entry?.state || 'loading',
+        shown: entry?.state === 'ready' ? shown(entry.data) : null,
+      };
+    })
+  );
+  // Whether they went the same way: once every track is in.
+  const path = computed(() => {
+    if (mapRoutes.value.length < 2 || mapRoutes.value.some((r) => r.state !== 'ready')) {
+      return null;
+    }
+    return pathVerdict(Object.fromEntries(mapRoutes.value.map((r) => [r.letter, r.shown.points])));
+  });
+  const pathText = computed(() => {
+    const verdict = path.value;
+    if (!verdict) return '';
+    if (verdict.kind === 'same') return t('compare.path.same', { n: verdict.count });
+    if (verdict.kind === 'some') {
+      return t('compare.path.some', {
+        routes: verdict.letters.map((letter) => letter.toUpperCase()).join(', '),
+      });
+    }
+    return t('compare.path.different');
+  });
   const full = computed(() => slots.value.length >= MAX_ROUTES);
 
   // For "Add route": the routes about as long as the first one picked.
@@ -132,6 +188,8 @@
     { immediate: true }
   );
   onMounted(() => load());
+  // The tracks stay for a while (Back to here is at once); only those on their way stop.
+  onUnmounted(() => compare.pause());
 
   function chooseVehicle(v, close) {
     close({ focusTrigger: true });
@@ -172,58 +230,73 @@
       data-skip-target
       class="mx-auto max-w-[1600px] space-y-4 px-4 pb-8 pt-3 focus:outline-none max-lg:gq-enter sm:px-6 lg:pt-5"
     >
-      <header class="min-w-0">
-        <p class="flex min-h-5 items-center gap-1 text-xs text-muted">
-          <BaseMenu
-            v-if="vehicles.length > 1 && vehicle"
-            :label="t('vehicle.menu')"
-            align="start"
-            panel-class="w-64"
-          >
-            <template #trigger="{ attrs }">
-              <button
-                v-bind="attrs"
-                type="button"
-                class="-mx-1 inline-flex items-center gap-1 rounded px-1 hover:bg-raised hover:text-fg"
-                :aria-label="t('vehicle.change', { name: name(vehicle) })"
-                data-compare-vehicle
-              >
-                {{ name(vehicle) }}
-                <ChevronDown class="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-            </template>
-            <template #default="{ close }">
-              <button
-                v-for="v in vehicles"
-                :key="v.DeviceID"
-                type="button"
-                role="menuitemradio"
-                :aria-checked="v.DeviceID === vehicleId"
-                class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-fg-secondary hover:bg-raised hover:text-fg focus:bg-raised focus:text-fg focus:outline-none"
-                @click="chooseVehicle(v, close)"
-              >
-                <Car class="h-4 w-4 shrink-0 text-subtle" aria-hidden="true" />
-                <span class="min-w-0 flex-1 truncate">{{ name(v) }}</span>
-                <Check
-                  v-if="v.DeviceID === vehicleId"
-                  class="h-4 w-4 shrink-0 text-accent"
-                  aria-hidden="true"
-                />
-              </button>
-            </template>
-          </BaseMenu>
-          <router-link
-            v-else-if="vehicle"
-            :to="{ path: '/vehicles', query: { vehicle: vehicle.DeviceID } }"
-            class="rounded hover:text-fg hover:underline"
-            >{{ name(vehicle) }}</router-link
-          >
-          <span v-if="vehicle" aria-hidden="true">/</span>
-          <span>{{ t('compare.crumb') }}</span>
+      <header class="flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
+        <div class="min-w-0">
+          <p class="flex min-h-5 items-center gap-1 text-xs text-muted">
+            <BaseMenu
+              v-if="vehicles.length > 1 && vehicle"
+              :label="t('vehicle.menu')"
+              align="start"
+              panel-class="w-64"
+            >
+              <template #trigger="{ attrs }">
+                <button
+                  v-bind="attrs"
+                  type="button"
+                  class="-mx-1 inline-flex items-center gap-1 rounded px-1 hover:bg-raised hover:text-fg"
+                  :aria-label="t('vehicle.change', { name: name(vehicle) })"
+                  data-compare-vehicle
+                >
+                  {{ name(vehicle) }}
+                  <ChevronDown class="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </template>
+              <template #default="{ close }">
+                <button
+                  v-for="v in vehicles"
+                  :key="v.DeviceID"
+                  type="button"
+                  role="menuitemradio"
+                  :aria-checked="v.DeviceID === vehicleId"
+                  class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-fg-secondary hover:bg-raised hover:text-fg focus:bg-raised focus:text-fg focus:outline-none"
+                  @click="chooseVehicle(v, close)"
+                >
+                  <Car class="h-4 w-4 shrink-0 text-subtle" aria-hidden="true" />
+                  <span class="min-w-0 flex-1 truncate">{{ name(v) }}</span>
+                  <Check
+                    v-if="v.DeviceID === vehicleId"
+                    class="h-4 w-4 shrink-0 text-accent"
+                    aria-hidden="true"
+                  />
+                </button>
+              </template>
+            </BaseMenu>
+            <router-link
+              v-else-if="vehicle"
+              :to="{ path: '/vehicles', query: { vehicle: vehicle.DeviceID } }"
+              class="rounded hover:text-fg hover:underline"
+              >{{ name(vehicle) }}</router-link
+            >
+            <span v-if="vehicle" aria-hidden="true">/</span>
+            <span>{{ t('compare.crumb') }}</span>
+          </p>
+          <h1 class="mt-1 text-[22px] font-semibold tracking-tight text-fg">
+            {{ t('compare.title') }}
+          </h1>
+        </div>
+        <p
+          v-if="path && picked.length >= 2"
+          class="gq-enter inline-flex h-8 items-center gap-2 rounded border border-line-strong px-2.5 text-xs text-fg-secondary"
+          :title="t('compare.path.why')"
+          :data-compare-path="path.kind"
+        >
+          <span
+            class="h-2 w-2 rounded-full"
+            :class="path.kind === 'different' ? 'bg-faint' : 'bg-accent'"
+            aria-hidden="true"
+          ></span>
+          {{ pathText }}
         </p>
-        <h1 class="mt-1 text-[22px] font-semibold tracking-tight text-fg">
-          {{ t('compare.title') }}
-        </h1>
       </header>
 
       <div v-if="!index.vehicles && index.state !== 'error'" class="space-y-3" aria-busy="true">
@@ -334,6 +407,7 @@
             </div>
           </BaseAlert>
           <CompareTiles :tiles="tiles" :loading="statsState === 'loading'" />
+          <CompareMap :routes="mapRoutes" @retry="compare.retry" />
         </template>
       </template>
 

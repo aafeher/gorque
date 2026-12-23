@@ -586,6 +586,23 @@ export default {
     spread: '{value} eltérés',
     same: 'egyforma',
     statsFailed: 'Az utak adatai nem töltődtek be.',
+    path: {
+      same: 'Ugyanaz az útvonal · {n} út',
+      some: 'Ugyanaz az útvonal: {routes}',
+      different: 'Eltérő útvonalak',
+      why: 'Ugyanazon az útvonalon haladnak azok az utak, amelyek az út legalább 90%-án nagyjából 100 méteren belül maradnak egymástól.',
+    },
+    map: {
+      title: 'Az utak a térképen',
+      legend: 'Az utak vonala',
+      loading: 'Az utak betöltése: {routes}…',
+      failed: 'Nem töltődött be: {routes}.',
+      noGps: 'Egyik útnak sincs GPS-pozíciója',
+      noGpsText: 'A Torque nem rögzített rajtuk helyet, így nincs mit megrajzolni.',
+      noGpsShort: 'nincs GPS',
+      end: '{letter} út vége: {time}',
+      fit: 'Az összes út mutatása',
+    },
     routeMissing: 'A link {n} útja nincs a jármű útjai között, ezért kimaradt.',
   },
   password: {
