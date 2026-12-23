@@ -24,8 +24,9 @@ const KEYS = {
 
 // A longer silence (no signal, the app paused) is not counted as driving at the last speed.
 export const MAX_GAP_MS = 30000;
-// Below this the car stands; GPS drift while parked is not distance.
-const MOVING_KMH = 2;
+// Below this the car stands; GPS drift while parked is not distance. The map's stops (R8)
+// use it too.
+export const MOVING_KMH = 2;
 // Faster than this between two fixes is a GPS jump, not a drive.
 export const MAX_PLAUSIBLE_KMH = 250;
 // Shorter than this, litres per 100 km says more about rounding than about the drive.

@@ -317,7 +317,9 @@ export const RANGE_SOURCE = 'route-range';
 export const RANGE = { source: RANGE_SOURCE, prefix: 'range' };
 export const DIMMED = { 'route-casing': 0.25, 'route-gap': 0.35, 'route-line': 0.3 };
 const isGap = ['==', ['get', 'gap'], true];
-export function routeLayers(p, { source = ROUTE_SOURCE, prefix = 'route' } = {}) {
+// layer: what the route shows (mapLayer.js): 'speed' colours each piece by its band;
+// 'events' draws it in the accent colour, under the marks of its events.
+export function routeLayers(p, { source = ROUTE_SOURCE, prefix = 'route' } = {}, layer = 'speed') {
   return [
     {
       id: `${prefix}-casing`,
@@ -342,23 +344,26 @@ export function routeLayers(p, { source = ROUTE_SOURCE, prefix = 'route' } = {})
       layout: { 'line-join': 'round', 'line-cap': 'round' },
       paint: {
         // band: 1–5 by speed, 0 no reading, -1 a route without any speed (accent).
-        'line-color': [
-          'match',
-          ['get', 'band'],
-          1,
-          p.speed1,
-          2,
-          p.speed2,
-          3,
-          p.speed3,
-          4,
-          p.speed4,
-          5,
-          p.speed5,
-          0,
-          p.routeNone,
-          p.route,
-        ],
+        'line-color':
+          layer === 'events'
+            ? p.route
+            : [
+                'match',
+                ['get', 'band'],
+                1,
+                p.speed1,
+                2,
+                p.speed2,
+                3,
+                p.speed3,
+                4,
+                p.speed4,
+                5,
+                p.speed5,
+                0,
+                p.routeNone,
+                p.route,
+              ],
         'line-width': 4.5,
       },
     },
@@ -375,10 +380,11 @@ export function buildMapStyle(p) {
   };
 }
 
-// Repaint a map already on screen with another palette (theme change): only paint
-// properties differ between themes, so nothing is reloaded and the route stays.
-export function applyPalette(map, p) {
-  for (const layer of [...baseLayers(p), ...routeLayers(p), ...routeLayers(p, RANGE)]) {
+// Repaint a map already on screen with another palette (theme change) or route layer: only
+// paint properties differ, so nothing is reloaded and the route stays.
+export function applyPalette(map, p, routeLayer = 'speed') {
+  const route = [...routeLayers(p, {}, routeLayer), ...routeLayers(p, RANGE, routeLayer)];
+  for (const layer of [...baseLayers(p), ...route]) {
     if (!map.getLayer(layer.id)) continue;
     for (const [property, value] of Object.entries(layer.paint || {})) {
       map.setPaintProperty(layer.id, property, value);

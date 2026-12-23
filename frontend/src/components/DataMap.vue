@@ -16,11 +16,16 @@
     routeLayers,
   } from '@/components/map/mapStyle';
   import { speedRoute, trackAt } from '@/components/map/routeSpeed';
+  import { routeEvents } from '@/components/map/routeEvents';
+  import { eventMarkers } from '@/components/map/eventMarkers';
+  import { mapLayer } from '@/components/map/mapLayer';
   import { useCursorStore } from '@/stores/cursorStore';
   import { useRangeStore } from '@/stores/rangeStore';
   import { useReplayStore } from '@/stores/replayStore';
   import { rowsBetween } from '@/components/routes/routeRange';
   import SpeedLegend from '@/components/map/SpeedLegend.vue';
+  import EventLegend from '@/components/map/EventLegend.vue';
+  import MapLayerSwitch from '@/components/map/MapLayerSwitch.vue';
   import MapControls from '@/components/map/MapControls.vue';
   import ReplayBar from '@/components/map/ReplayBar.vue';
   import BaseEmptyState from '@/components/ui/BaseEmptyState.vue';
@@ -63,6 +68,19 @@
   let track = [];
   // Which route the map shows ("device/session"), so it isn't drawn twice.
   let drawnKey = null;
+  // The route's events (R8), shown while the Events layer is on; their kinds for the legend.
+  let events = [];
+  const eventKinds = ref([]);
+  const marks = eventMarkers({
+    getMap: () => mapInstance.value,
+    keepOut,
+    onPick: (event) => {
+      replay.seek(event.t);
+      spoken.value = t('map.event.moved', { time: clockSeconds.format(event.t) });
+    },
+  });
+  // Said to screen readers: where a mark moved the replay.
+  const spoken = ref('');
 
   // The route asked for: what the map shows of it (7.1). loading: the base map stays, with a
   // note on top; error: the page says why (RouteLoadError), the map just waits; empty: no
@@ -121,11 +139,48 @@
     isDark,
     () => {
       if (!mapInstance.value || !mapLoaded) return;
-      applyPalette(mapInstance.value, readMapPalette());
+      applyPalette(mapInstance.value, readMapPalette(), mapLayer.value);
       showRange(false); // the palette brings the full opacity back
     },
     { flush: 'post' }
   );
+  // Speed or Events (R8): the route's colours, and the marks of its events.
+  watch(
+    mapLayer,
+    (layer) => {
+      if (!mapInstance.value || !mapLoaded) return;
+      applyPalette(mapInstance.value, readMapPalette(), layer);
+      showRange(false);
+      showEvents();
+    },
+    { flush: 'post' }
+  );
+  function showEvents() {
+    if (mapLayer.value === 'events' && drawn.value) {
+      marks.show(events);
+      marks.dim(rangeStore.range);
+    } else {
+      marks.clear();
+    }
+  }
+  // What lies over the map, for the event labels to keep clear of: its buttons, the layer
+  // switch, the legend, MapLibre's scale and attribution, the start and end marks.
+  function keepOut() {
+    const map = mapInstance.value;
+    if (!map || !root.value) return [];
+    const box = map.getContainer().getBoundingClientRect();
+    return [...root.value.querySelectorAll('[data-map-overlay], .maplibregl-ctrl, .gq-marker')]
+      .filter((element) => element.offsetParent)
+      .map((element) => {
+        const r = element.getBoundingClientRect();
+        return {
+          left: r.left - box.left,
+          top: r.top - box.top,
+          right: r.right - box.left,
+          bottom: r.bottom - box.top,
+        };
+      });
+  }
 
   // Full screen: the browser's own where it can do it for an element; otherwise (iPhone
   // Safari) the map covers the window, and Escape or the button brings it back.
@@ -171,6 +226,7 @@
     cancelAnimationFrame(hoverFrame);
     cursor.hide('map');
     cursorMarker?.remove();
+    marks.clear();
     replay.reset();
     if (coversWindow.value) setCoversWindow(false);
     if (mapInstance.value) {
@@ -219,7 +275,7 @@
     mapInstance.value.on('load', () => {
       mapLoaded = true;
       // The theme may have changed while the map was loading.
-      applyPalette(mapInstance.value, readMapPalette());
+      applyPalette(mapInstance.value, readMapPalette(), mapLayer.value);
       updateMap();
     });
   }
@@ -244,9 +300,11 @@
       map.getSource(ROUTE_SOURCE).setData(shown.route);
     } else {
       map.addSource(ROUTE_SOURCE, { type: 'geojson', data: shown.route });
-      for (const layer of routeLayers(readMapPalette())) map.addLayer(layer);
+      for (const layer of routeLayers(readMapPalette(), {}, mapLayer.value)) map.addLayer(layer);
       map.addSource(RANGE_SOURCE, { type: 'geojson', data: NO_FEATURES });
-      for (const layer of routeLayers(readMapPalette(), RANGE)) map.addLayer(layer);
+      for (const layer of routeLayers(readMapPalette(), RANGE, mapLayer.value)) {
+        map.addLayer(layer);
+      }
     }
     drawn.value = {
       // A single fix is a point without a line: nothing for the legend to explain.
@@ -257,6 +315,8 @@
 
     routePoints = shown.points;
     track = shown.track;
+    events = routeEvents(mapStore.dataMap.data, track);
+    eventKinds.value = [...new Set(events.map((event) => event.kind))];
     addRouteMarkers(shown);
     updateCursor();
     showRange(false);
@@ -264,6 +324,8 @@
     // the system asks for reduced motion (MapLibre then jumps by itself).
     fitPoints(routePoints, shownOnce, SWITCH_MS);
     shownOnce = true;
+    // After the legend is on the page, so the labels keep clear of it.
+    nextTick(showEvents);
   }
 
   // Nothing of the route left behind: line, markers, cursor, picked stretch.
@@ -274,6 +336,9 @@
     drawn.value = null;
     routePoints = [];
     track = [];
+    events = [];
+    eventKinds.value = [];
+    marks.clear();
     markers.forEach((marker) => marker.remove());
     markers = [];
     updateCursor();
@@ -301,6 +366,7 @@
     for (const [id, dimmed] of Object.entries(DIMMED)) {
       map.setPaintProperty(id, 'line-opacity', range ? dimmed : FULL_OPACITY[id]);
     }
+    marks.dim(range);
     if (!move) return;
     if (picked?.points.length) fitPoints(picked.points, true);
     else if (!range) fitRoute(true);
@@ -490,6 +556,7 @@
   // Drawn by hand, so labelled again by hand when the language or the clock changes.
   watch([locale, hourClock], () => {
     markers.forEach((marker) => labelMarker(marker.getElement()));
+    marks.relabel();
     const button = root.value?.querySelector('.maplibregl-ctrl-attrib-button');
     if (button) {
       button.title = t('map.attribution');
@@ -556,18 +623,34 @@
         :map="mapInstance"
         :fullscreen="fullscreen"
         class="absolute right-2 top-2 z-[3]"
+        data-map-overlay
         @fit="fitRoute()"
         @toggle-fullscreen="toggleFullscreen"
       />
 
+      <MapLayerSwitch
+        v-if="drawn && status === 'ready'"
+        class="absolute left-2 top-2 z-[3] hidden md:inline-flex"
+        data-map-overlay
+      />
+
       <SpeedLegend
-        v-if="drawn?.source && status === 'ready'"
+        v-if="drawn?.source && status === 'ready' && mapLayer === 'speed'"
         :source="drawn.source"
         :has-unknown="drawn.hasUnknown"
         :has-gap="drawn.hasGap"
         class="absolute left-2 top-2 z-[3] md:bottom-2 md:top-auto"
+        data-map-overlay
+      />
+      <EventLegend
+        v-if="drawn && status === 'ready' && mapLayer === 'events'"
+        :kinds="eventKinds"
+        class="absolute left-2 top-2 z-[3] md:bottom-2 md:top-auto"
+        data-map-overlay
       />
     </div>
+
+    <p class="sr-only" aria-live="polite" data-map-spoken>{{ spoken }}</p>
 
     <ReplayBar
       v-if="status !== 'empty'"
@@ -665,5 +748,111 @@
     height: 8px;
     border-radius: 1px;
     background: rgb(var(--color-map-land));
+  }
+
+  /* The Events layer (R8): top speed and top revs as dots, stops as squares (the end mark's
+     shape, drawn small), each a 24 px button with its label beside it where there is room
+     (data-label, from placeLabels); without room, the label shows on hover and focus. The
+     legend's swatches look the same. */
+  .gq-event {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+  }
+  .gq-event:hover,
+  .gq-event:focus-visible {
+    z-index: 2;
+  }
+  .gq-event:focus-visible {
+    outline: none;
+  }
+  .gq-event::before {
+    content: '';
+    box-sizing: border-box;
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
+  }
+  .gq-event:focus-visible::before {
+    outline: 2px solid rgb(var(--color-accent));
+    outline-offset: 2px;
+  }
+  .gq-event-maxSpeed::before,
+  .gq-event-maxRpm::before {
+    width: 16px;
+    height: 16px;
+    border-radius: 9999px;
+    border: 2.5px solid rgb(var(--color-map-land));
+  }
+  .gq-event-stop::before {
+    width: 13px;
+    height: 13px;
+    border-radius: 2px;
+    background: rgb(var(--color-map-land));
+    border: 2.5px solid rgb(var(--color-fg));
+  }
+  .gq-event-maxSpeed::before,
+  .gq-event-swatch.gq-event-maxSpeed {
+    background: rgb(var(--color-speed-5));
+  }
+  .gq-event-maxRpm::before,
+  .gq-event-swatch.gq-event-maxRpm {
+    background: rgb(var(--color-series-2));
+  }
+  .gq-event-swatch {
+    display: block;
+    flex: none;
+    width: 10px;
+    height: 10px;
+    border-radius: 9999px;
+  }
+  .gq-event-swatch.gq-event-stop {
+    width: 9px;
+    height: 9px;
+    border-radius: 1px;
+    background: rgb(var(--color-map-land));
+    border: 2px solid rgb(var(--color-fg));
+  }
+  .gq-event-out {
+    opacity: 0.35;
+  }
+  .gq-event-label {
+    position: absolute;
+    padding: 2px 7px;
+    font: 500 12px/18px var(--font-mono);
+    white-space: nowrap;
+    color: rgb(var(--color-fg));
+    background: rgb(var(--color-raised));
+    border: 1px solid rgb(var(--color-line-strong));
+    border-radius: var(--radius-sm);
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+  }
+  .gq-event[data-label='right'] .gq-event-label,
+  .gq-event[data-label='none']:is(:hover, :focus-visible) .gq-event-label {
+    left: calc(100% + 2px);
+    top: 50%;
+    transform: translateY(-50%);
+  }
+  .gq-event[data-label='left'] .gq-event-label {
+    right: calc(100% + 2px);
+    top: 50%;
+    transform: translateY(-50%);
+  }
+  .gq-event[data-label='top'] .gq-event-label {
+    bottom: calc(100% + 2px);
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  .gq-event[data-label='bottom'] .gq-event-label {
+    top: calc(100% + 2px);
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  .gq-event[data-label='none']:not(:hover, :focus-visible) .gq-event-label {
+    display: none;
   }
 </style>
