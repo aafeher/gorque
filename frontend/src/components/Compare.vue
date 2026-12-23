@@ -136,12 +136,21 @@
     if (Number.isFinite(x)) compare.showCursor(x, 'map');
     else compare.hideCursor('map');
   }
-  // Whether they went the same way: once every track is in.
+  // Whether they went the same way: once every track is in. Worked out again only when a
+  // track changes, not as the charts' readings come.
+  let pathFor = [];
+  let pathWas = null;
   const path = computed(() => {
-    if (mapRoutes.value.length < 2 || mapRoutes.value.some((r) => r.state !== 'ready')) {
-      return null;
+    const routes = mapRoutes.value;
+    if (routes.length < 2 || routes.some((r) => r.state !== 'ready')) return null;
+    const same =
+      pathFor.length === routes.length &&
+      routes.every((r, i) => pathFor[i].letter === r.letter && pathFor[i].shown === r.shown);
+    if (!same) {
+      pathFor = routes.map((r) => ({ letter: r.letter, shown: r.shown }));
+      pathWas = pathVerdict(Object.fromEntries(routes.map((r) => [r.letter, r.shown.points])));
     }
-    return pathVerdict(Object.fromEntries(mapRoutes.value.map((r) => [r.letter, r.shown.points])));
+    return pathWas;
   });
   const pathText = computed(() => {
     const verdict = path.value;
