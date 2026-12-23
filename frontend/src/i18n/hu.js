@@ -30,6 +30,15 @@ export default {
     serverSaid: 'A szerver: {detail}',
     unnamedVehicle: 'Névtelen jármű',
   },
+  replay: {
+    bar: 'Visszajátszás',
+    play: 'Visszajátszás indítása',
+    pause: 'Visszajátszás megállítása',
+    speed: 'Visszajátszás sebessége',
+    position: 'Visszajátszás helye',
+    keys: 'A nyilak 5 másodpercet léptetnek, a Page Up és a Page Down az út tizedét, a szóköz indít vagy megállít.',
+    follow: 'Autó követése',
+  },
   nav: {
     main: 'Fő navigáció',
     home: 'gorque kezdőlap',

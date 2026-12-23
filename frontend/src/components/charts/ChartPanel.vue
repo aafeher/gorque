@@ -155,16 +155,19 @@
     s.maxY > s.minY ? s.top + s.height - ((v - s.minY) / (s.maxY - s.minY)) * s.height : null;
 
   // The cursor on this chart: a line at its time, a dot on each shown metric with a reading
-  // then, and the readings. Nothing when the moment is outside what the chart shows.
+  // then, and the readings. Nothing when the moment is outside what the chart shows. A
+  // replay's moment falls between readings: the line goes on smoothly, the readings are the
+  // nearest ones.
   const at = computed(() => {
     const t = cursor.time;
     const s = scale.value;
     if (t === null || !s || t < s.minX || t > s.maxX) return null;
+    const reading = nearestTime(props.times, t) ?? t;
     const rows = props.chart.series
       .map((metric, i) => ({ metric, i }))
       .filter(({ metric }) => metric.data.length && isShown(metric))
       .map(({ metric, i }) => {
-        const value = readings.value[i].get(t) ?? null;
+        const value = readings.value[i].get(reading) ?? null;
         const y = value === null ? null : yOf(value, s);
         return {
           key: metric.key,
@@ -280,10 +283,11 @@
       }
       return;
     }
-    // Escape: first the stretch start, then the cursor, then the picked stretch.
+    // Escape: first the stretch start, then the moment pointed at, then the picked stretch
+    // (the replay's moment stays).
     if (event.key === 'Escape') {
       if (rangeStore.anchor !== null) rangeStore.setAnchor(null);
-      else if (cursor.time !== null) cursor.hide();
+      else if (cursor.pointing) cursor.hide();
       else if (rangeStore.range) rangeStore.clear();
       else return;
       event.preventDefault();

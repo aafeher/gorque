@@ -33,6 +33,16 @@ export default {
     serverSaid: 'Server: {detail}',
     unnamedVehicle: 'Unnamed vehicle',
   },
+  // The replay bar under the map (R10).
+  replay: {
+    bar: 'Replay',
+    play: 'Play replay',
+    pause: 'Pause replay',
+    speed: 'Replay speed',
+    position: 'Replay position',
+    keys: 'Arrow keys move 5 seconds, Page Up and Page Down a tenth of the route, Space plays or pauses.',
+    follow: 'Follow car',
+  },
   nav: {
     main: 'Main',
     home: 'gorque home',

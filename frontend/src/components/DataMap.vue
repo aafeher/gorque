@@ -18,9 +18,11 @@
   import { speedRoute, trackAt } from '@/components/map/routeSpeed';
   import { useCursorStore } from '@/stores/cursorStore';
   import { useRangeStore } from '@/stores/rangeStore';
+  import { useReplayStore } from '@/stores/replayStore';
   import { rowsBetween } from '@/components/routes/routeRange';
   import SpeedLegend from '@/components/map/SpeedLegend.vue';
   import MapControls from '@/components/map/MapControls.vue';
+  import ReplayBar from '@/components/map/ReplayBar.vue';
   import BaseEmptyState from '@/components/ui/BaseEmptyState.vue';
   import maplibregl from 'maplibre-gl';
   import 'maplibre-gl/dist/maplibre-gl.css';
@@ -34,6 +36,9 @@
       type: [Number, String],
       required: null,
     },
+    // The map's height (classes): the page sizes it. In full screen it takes what the replay
+    // bar leaves of the window.
+    mapClass: { type: String, default: 'h-full' },
   });
 
   const { t } = useI18n();
@@ -41,6 +46,7 @@
   const { isDark } = useTheme();
   const cursor = useCursorStore();
   const rangeStore = useRangeStore();
+  const replay = useReplayStore();
 
   const root = ref(null);
   const mapContainer = ref(null);
@@ -89,7 +95,10 @@
     () => [props.selectedDeviceId, props.selectedSessionId],
     ([deviceId, sessionId]) => {
       if (!deviceId || !sessionId) return;
-      if (drawnKey !== `${deviceId}/${sessionId}`) clearRoute();
+      if (drawnKey !== `${deviceId}/${sessionId}`) {
+        clearRoute();
+        replay.reset();
+      }
       mapStore.fetchMapData(deviceId, sessionId);
     },
     { immediate: true }
@@ -162,6 +171,7 @@
     cancelAnimationFrame(hoverFrame);
     cursor.hide('map');
     cursorMarker?.remove();
+    replay.reset();
     if (coversWindow.value) setCoversWindow(false);
     if (mapInstance.value) {
       mapInstance.value.remove();
@@ -201,6 +211,10 @@
     mapInstance.value.on('mousemove', onMapPointer);
     mapInstance.value.on('click', onMapPointer);
     mapInstance.value.on('mouseout', onMapLeave);
+    // Dragging the map to look around lets go of the car the replay follows.
+    mapInstance.value.on('dragstart', () => {
+      if (replay.time !== null) replay.setFollow(false);
+    });
 
     mapInstance.value.on('load', () => {
       mapLoaded = true;
@@ -350,6 +364,36 @@
   }
   watch(() => cursor.time, updateCursor);
 
+  // The times of the route's readings, for the replay bar (R10); none while it loads.
+  const readingTimes = computed(() =>
+    isAskedFor()
+      ? Object.keys(mapStore.dataMap.data || {})
+          .map((time) => new Date(time).getTime())
+          .filter(Number.isFinite)
+          .sort((a, b) => a - b)
+      : []
+  );
+  // Follow car: the map keeps the replay's car in the middle, at the zoom it has. Moved to it
+  // in a short glide when following starts, then along with it.
+  let following = false;
+  watch(
+    () => [replay.time, replay.follow],
+    ([time, follow]) => {
+      const map = mapInstance.value;
+      const at = follow && time !== null && map && mapLoaded ? trackAt(track, time) : null;
+      if (!at) {
+        following = false;
+        return;
+      }
+      if (!following) {
+        following = true;
+        map.easeTo({ center: at.lngLat, duration: 400 });
+      } else if (!map.isEasing()) {
+        map.jumpTo({ center: at.lngLat });
+      }
+    }
+  );
+
   // Hovering the route (or tapping it) picks the moment of the nearest point of it.
   const HIT_PX = 12;
   let hoverFrame = 0;
@@ -478,49 +522,57 @@
   <!-- Sized by the page (the parent gives the height); in full screen the whole window. -->
   <div
     ref="root"
-    class="h-full w-full bg-surface"
+    class="flex w-full flex-col bg-surface"
     :class="coversWindow ? 'fixed inset-0 z-[70]' : 'relative'"
   >
-    <div
-      ref="mapContainer"
-      class="gq-map absolute inset-0"
-      :class="{ 'opacity-0': status !== 'loading' && status !== 'ready' }"
-    ></div>
+    <div class="relative min-h-0" :class="fullscreen ? 'flex-1' : mapClass" data-map-area>
+      <div
+        ref="mapContainer"
+        class="gq-map absolute inset-0"
+        :class="{ 'opacity-0': status !== 'loading' && status !== 'ready' }"
+      ></div>
 
-    <p
-      v-if="status === 'loading'"
-      class="gq-enter absolute left-1/2 top-3 z-[4] flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded border border-line-strong bg-surface/95 px-3 py-1.5 text-xs text-fg-secondary shadow-sm"
-      role="status"
-      data-map-state="loading"
-    >
-      <LoaderCircle class="h-3.5 w-3.5 animate-spin text-accent" aria-hidden="true" />
-      {{ t('map.loading') }}
-    </p>
+      <p
+        v-if="status === 'loading'"
+        class="gq-enter absolute left-1/2 top-3 z-[4] flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded border border-line-strong bg-surface/95 px-3 py-1.5 text-xs text-fg-secondary shadow-sm"
+        role="status"
+        data-map-state="loading"
+      >
+        <LoaderCircle class="h-3.5 w-3.5 animate-spin text-accent" aria-hidden="true" />
+        {{ t('map.loading') }}
+      </p>
 
-    <BaseEmptyState
-      v-else-if="status !== 'ready'"
-      class="absolute inset-0 z-10"
-      :icon="status === 'no-gps' ? MapPinOff : MapIcon"
-      :title="mapState.title"
-      :description="mapState.description"
-      :data-map-state="status"
-    />
+      <BaseEmptyState
+        v-else-if="status !== 'ready'"
+        class="absolute inset-0 z-10"
+        :icon="status === 'no-gps' ? MapPinOff : MapIcon"
+        :title="mapState.title"
+        :description="mapState.description"
+        :data-map-state="status"
+      />
 
-    <MapControls
-      v-show="drawn && status === 'ready'"
-      :map="mapInstance"
-      :fullscreen="fullscreen"
-      class="absolute right-2 top-2 z-[3]"
-      @fit="fitRoute()"
-      @toggle-fullscreen="toggleFullscreen"
-    />
+      <MapControls
+        v-show="drawn && status === 'ready'"
+        :map="mapInstance"
+        :fullscreen="fullscreen"
+        class="absolute right-2 top-2 z-[3]"
+        @fit="fitRoute()"
+        @toggle-fullscreen="toggleFullscreen"
+      />
 
-    <SpeedLegend
-      v-if="drawn?.source && status === 'ready'"
-      :source="drawn.source"
-      :has-unknown="drawn.hasUnknown"
-      :has-gap="drawn.hasGap"
-      class="absolute left-2 top-2 z-[3] md:bottom-2 md:top-auto"
+      <SpeedLegend
+        v-if="drawn?.source && status === 'ready'"
+        :source="drawn.source"
+        :has-unknown="drawn.hasUnknown"
+        :has-gap="drawn.hasGap"
+        class="absolute left-2 top-2 z-[3] md:bottom-2 md:top-auto"
+      />
+    </div>
+
+    <ReplayBar
+      v-if="status !== 'empty'"
+      :times="readingTimes"
+      :disabled="status === 'loading' || status === 'error'"
     />
   </div>
 </template>

@@ -7,6 +7,8 @@
     // [{ value, label }]
     options: { type: Array, required: true },
     modelValue: { type: String, required: true },
+    // Smaller buttons in monospace (the replay's 1×, 8×, 32×).
+    small: { type: Boolean, default: false },
   });
   const emit = defineEmits(['update:modelValue']);
 </script>
@@ -23,12 +25,13 @@
       type="button"
       :aria-pressed="modelValue === option.value"
       :data-value="option.value"
-      class="h-[34px] rounded-[3px] px-3.5 text-[13px] transition-colors"
-      :class="
+      class="rounded-[3px] transition-colors"
+      :class="[
+        small ? 'h-[30px] px-2 font-mono text-xs sm:h-8 sm:px-2.5' : 'h-[34px] px-3.5 text-[13px]',
         modelValue === option.value
           ? 'bg-line font-semibold text-fg'
-          : 'font-medium text-fg-secondary hover:bg-raised hover:text-fg'
-      "
+          : 'font-medium text-fg-secondary hover:bg-raised hover:text-fg',
+      ]"
       @click="modelValue !== option.value && emit('update:modelValue', option.value)"
     >
       {{ option.label }}

@@ -160,11 +160,16 @@
             :stats="routeStats"
           />
 
+          <!-- The map and under it its replay bar (R10), in one box. -->
           <section
             :aria-label="t('route.map')"
-            class="h-[300px] overflow-hidden rounded-lg border border-line bg-surface shadow-sm sm:h-[380px] lg:h-[clamp(360px,55vh,620px)]"
+            class="overflow-hidden rounded-lg border border-line bg-surface shadow-sm"
           >
-            <DataMap :selected-device-id="selectedDeviceId" :selected-session-id="currentItem.id" />
+            <DataMap
+              :selected-device-id="selectedDeviceId"
+              :selected-session-id="currentItem.id"
+              map-class="h-[300px] sm:h-[380px] lg:h-[clamp(360px,55vh,620px)]"
+            />
           </section>
 
           <section
