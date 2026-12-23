@@ -52,10 +52,15 @@
   // The selected route is kept in the list's view: on opening a link, and when it is chosen
   // from outside the list (the header's earlier/later buttons, Back). Only the list
   // scrolls, never the page.
+  // In the next frame, before the browser lays the page out: measuring at once, while the
+  // page is being built, would make it lay the page out midway.
+  const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
   watch(
     () => props.selectedId,
     async (id) => {
       await nextTick();
+      await nextFrame();
+      if (id !== props.selectedId) return;
       const row = id && list.value?.querySelector(`[data-route-id="${CSS.escape(id)}"]`);
       if (!row) return;
       const box = list.value.getBoundingClientRect();

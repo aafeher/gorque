@@ -156,13 +156,18 @@
   const compact = ref(true);
   let observer = null;
   const NARROW = 680;
+  let firstFrame = 0;
   onMounted(() => {
-    // Measured at once too: the observer's first word can come a few frames after the bar
-    // is on screen, and the switch to one row would move the page below.
-    const style = getComputedStyle(root.value);
-    const inner =
-      root.value.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-    compact.value = inner < NARROW;
+    // Measured before the first frame too (the observer's first word can come a few frames
+    // after the bar is on screen, and the switch to one row would move the page below), and
+    // in it, before the browser lays the page out: not at once, while the page is still being
+    // built, which would make it lay the page out midway.
+    firstFrame = requestAnimationFrame(() => {
+      const style = getComputedStyle(root.value);
+      const inner =
+        root.value.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      compact.value = inner < NARROW;
+    });
     observer = new ResizeObserver(([entry]) => {
       compact.value = entry.contentRect.width < NARROW;
     });
@@ -170,6 +175,7 @@
     document.addEventListener('visibilitychange', onVisibility);
   });
   onBeforeUnmount(() => {
+    cancelAnimationFrame(firstFrame);
     observer?.disconnect();
     document.removeEventListener('visibilitychange', onVisibility);
     pause();
