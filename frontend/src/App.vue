@@ -15,6 +15,7 @@
   import AppRail from './components/shell/AppRail.vue';
   import CommandPalette from './components/shell/CommandPalette.vue';
   import AppTabBar from './components/shell/AppTabBar.vue';
+  import { forgetPlaces } from './components/shell/tabMemory';
   import AppTopBar from './components/shell/AppTopBar.vue';
   import ToastHost from './components/ui/ToastHost.vue';
 
@@ -66,6 +67,7 @@
     token.value = null;
     account.reset();
     routeIndex.reset();
+    forgetPlaces();
   }
 
   function logout() {

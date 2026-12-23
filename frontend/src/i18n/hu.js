@@ -34,6 +34,7 @@ export default {
     main: 'Fő navigáció',
     home: 'gorque kezdőlap',
     dashboard: 'Áttekintés',
+    routes: 'Utak',
     vehicles: 'Járművek',
     settings: 'Beállítások',
     jumpTo: 'Ugrás…',

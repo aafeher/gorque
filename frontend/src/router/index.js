@@ -7,6 +7,7 @@ import Settings from '../components/Settings.vue';
 import Vehicles from '../components/Vehicles.vue';
 import NotFound from '../components/NotFound.vue';
 import { authToken } from '@/api/client';
+import { rememberPlace, takeScroll } from '@/components/shell/tabMemory';
 import { setPageTitle } from '@/composables/usePageTitle';
 import { t } from '@/i18n';
 import { locale } from '@/i18n/locale';
@@ -65,23 +66,41 @@ const router = createRouter({
   scrollBehavior(to, from, savedPosition) {
     // Back and forward: where that page was left (on a phone, the route list too).
     if (savedPosition) return savedPosition;
+    // A tab's button (10.4): where that tab was left, once the page is long enough again
+    // (its lists come from the server).
+    const tabTop = takeScroll(to);
+    if (tabTop !== null) return reach(tabTop);
     // Another page: from the top; to a section of it (/settings#torque), the page goes there
     // itself once that section has its content.
     if (to.path !== from.path) return to.hash ? false : { top: 0 };
-    // Dashboard on a phone: a route opened from the list starts at the top.
-    if (!from.query.route && to.query.route && !window.matchMedia('(min-width: 1024px)').matches) {
-      return { top: 0 };
+    // On a phone the list and the item are two screens: from one to the other by a link
+    // (a route opened, or back to the list from a shared one) starts at the top. Back has
+    // its place above.
+    if (!window.matchMedia('(min-width: 1024px)').matches) {
+      if (!from.query.route !== !to.query.route) return { top: 0 };
+      if (to.path === '/vehicles' && !from.query.vehicle !== !to.query.vehicle) return { top: 0 };
     }
-    // Vehicles on a phone: a vehicle opened from the list starts at the top too.
-    if (!from.query.vehicle && to.query.vehicle && to.path === '/vehicles') {
-      if (!window.matchMedia('(min-width: 1024px)').matches) return { top: 0 };
-    }
-    // Another route or vehicle on a wide screen: stay where you are.
+    // Another route or vehicle (or on a wide screen): stay where you are.
     return false;
   },
 });
 
+// Scrolled down to top, as far as the page allows once it has grown (3 s at most).
+function reach(top) {
+  return new Promise((resolve) => {
+    const start = Date.now();
+    const look = () => {
+      const room = document.documentElement.scrollHeight - window.innerHeight;
+      if (room >= top || Date.now() - start > 3000)
+        resolve({ top: Math.min(top, Math.max(room, 0)) });
+      else setTimeout(look, 50);
+    };
+    look();
+  });
+}
+
 router.beforeEach((to, from, next) => {
+  rememberPlace(from);
   const isLoggedIn = !!authToken.get();
   if (to.meta.requiresAuth && !isLoggedIn) {
     // Signing in leads back here (a shared link to a route, say).

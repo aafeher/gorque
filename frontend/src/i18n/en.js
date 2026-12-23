@@ -37,6 +37,7 @@ export default {
     main: 'Main',
     home: 'gorque home',
     dashboard: 'Dashboard',
+    routes: 'Routes',
     vehicles: 'Vehicles',
     settings: 'Settings',
     jumpTo: 'Jump to…',
