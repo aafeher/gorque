@@ -430,6 +430,7 @@ export default {
   map: {
     loading: 'Loading route…',
     loadingSpeed: 'Loading speed data…',
+    loadingMap: 'Loading the map…',
     speedFailed: 'Speed data not loaded',
     notLoaded: 'Map not loaded',
     notLoadedText: 'It appears once the route loads.',
@@ -439,6 +440,7 @@ export default {
     noGpsText: 'Torque sent readings, but not one location.',
     unsupported: "Can't show the map",
     unsupportedText: "This browser can't draw maps: WebGL is off or not supported.",
+    unavailableText: "The map didn't load. Reload the page to try again.",
     start: 'Start',
     end: 'End',
     controls: 'Map controls',

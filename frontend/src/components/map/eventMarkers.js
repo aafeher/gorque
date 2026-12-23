@@ -2,8 +2,8 @@
 // label beside it where there is room (placeLabels), laid out again as the map moves. In
 // time order on the page, so Tab goes along the route; a click (or Enter) hands the event
 // to onPick.
-import maplibregl from 'maplibre-gl';
 import { t } from '@/i18n';
+import { maplibre } from './maplibre';
 import { eventText, placeLabels } from './routeEvents';
 
 // getMap(): the map; keepOut(): the rectangles over the map that labels keep clear of
@@ -35,7 +35,8 @@ export function eventMarkers({ getMap, keepOut, onPick }) {
         onPick(event);
       });
       describe(element, label, event);
-      const marker = new maplibregl.Marker({ element }).setLngLat(event.lngLat).addTo(map);
+      // Marks are only made on a map, so MapLibre is in.
+      const marker = new (maplibre().Marker)({ element }).setLngLat(event.lngLat).addTo(map);
       shown[rank] = { event, element, label, marker, w: 0, h: 0 };
     }
     shown = shown.filter(Boolean);

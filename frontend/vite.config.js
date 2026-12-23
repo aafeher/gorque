@@ -38,10 +38,16 @@ export default defineConfig(({ mode }) => {
       outDir: 'dist',
       assetsDir: 'assets',
       sourcemap: mode === 'development',
+      // MapLibre (940 kB) and ApexCharts (575 kB) can't be made smaller and come on demand;
+      // the app's own chunks stay far below this.
+      chunkSizeWarningLimit: 1000,
       rollupOptions: {
         output: {
+          // Vue and its libraries change seldom: in a chunk of their own, kept by browsers
+          // across new versions of the app. MapLibre and ApexCharts get theirs as they are
+          // loaded on demand (13.1).
           manualChunks: {
-            vendor: ['vue', 'vue-router'],
+            vendor: ['vue', 'vue-router', 'pinia', 'vue-i18n'],
           },
         },
       },

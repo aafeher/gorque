@@ -31,8 +31,7 @@
   import ReplayBar from '@/components/map/ReplayBar.vue';
   import BaseEmptyState from '@/components/ui/BaseEmptyState.vue';
   import BaseProgress from '@/components/ui/BaseProgress.vue';
-  import maplibregl from 'maplibre-gl';
-  import 'maplibre-gl/dist/maplibre-gl.css';
+  import { loadMaplibre } from '@/components/map/maplibre';
   import '@/assets/map.css';
 
   const props = defineProps({
@@ -95,10 +94,25 @@
   const noFix = ref(false);
   // The browser can't draw maps at all (no WebGL).
   const noWebGL = ref(false);
+  // MapLibre, which comes in a chunk of its own (13.1), alongside the route's records:
+  // 'ready', 'failed' (the chunk didn't load), or null while it loads.
+  let maplibregl = null;
+  const lib = ref(null);
+  loadMaplibre().then(
+    (loaded) => {
+      maplibregl = loaded;
+      lib.value = 'ready';
+    },
+    () => {
+      lib.value = 'failed';
+    }
+  );
   const status = computed(() => {
     if (!isAskedFor()) return 'loading';
     if (!mapStore.trackReady) return mapStore.error && !mapStore.loading ? 'error' : 'loading';
     if (!mapStore.fieldKeys.length) return 'empty';
+    if (lib.value === 'failed') return 'unavailable';
+    if (!lib.value) return 'loading';
     if (noWebGL.value) return 'unsupported';
     return noFix.value ? 'no-gps' : 'ready';
   });
@@ -113,6 +127,7 @@
         empty: { title: t('map.empty'), description: t('map.emptyText') },
         'no-gps': { title: t('map.noGps'), description: t('map.noGpsText') },
         unsupported: { title: t('map.unsupported'), description: t('map.unsupportedText') },
+        unavailable: { title: t('map.unsupported'), description: t('map.unavailableText') },
       })[status.value] || { title: '', description: '' }
   );
 
@@ -584,7 +599,7 @@
         data-map-state="loading"
       >
         <LoaderCircle class="h-3.5 w-3.5 animate-spin text-accent" aria-hidden="true" />
-        {{ t('map.loading') }}
+        {{ isAskedFor() && mapStore.trackReady ? t('map.loadingMap') : t('map.loading') }}
       </p>
 
       <div

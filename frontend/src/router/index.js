@@ -1,12 +1,14 @@
 import { watch } from 'vue';
 import { createRouter, createWebHistory } from 'vue-router';
-import Login from '../components/Login.vue';
-import Register from '../components/Register.vue';
-import Home from '../components/Home.vue';
-import Settings from '../components/Settings.vue';
-import Vehicles from '../components/Vehicles.vue';
-import Compare from '../components/Compare.vue';
-import NotFound from '../components/NotFound.vue';
+// Each page comes in a chunk of its own (13.1), when it is first opened: signing in doesn't
+// wait for the maps and charts, nor the settings for the dashboard.
+const Login = () => import('../components/Login.vue');
+const Register = () => import('../components/Register.vue');
+const Home = () => import('../components/Home.vue');
+const Settings = () => import('../components/Settings.vue');
+const Vehicles = () => import('../components/Vehicles.vue');
+const Compare = () => import('../components/Compare.vue');
+const NotFound = () => import('../components/NotFound.vue');
 import { authToken } from '@/api/client';
 import { rememberPlace, takeScroll } from '@/components/shell/tabMemory';
 import { setPageTitle } from '@/composables/usePageTitle';
@@ -121,7 +123,23 @@ router.beforeEach((to, from, next) => {
   }
 });
 
+// A page's chunk that doesn't load: after a new version went up, the old one's chunks are
+// gone. The page is loaded afresh at the address asked for, once (not again and again when
+// the server is away).
+const RELOADED_KEY = 'gorque.reloadedFor';
+router.onError((error, to) => {
+  const missing =
+    /dynamically imported module|Importing a module script failed|Failed to fetch/i.test(
+      String(error?.message)
+    );
+  if (!missing || !to) return;
+  if (sessionStorage.getItem(RELOADED_KEY) === to.fullPath) return;
+  sessionStorage.setItem(RELOADED_KEY, to.fullPath);
+  window.location.assign(to.fullPath);
+});
+
 router.afterEach((to) => {
+  sessionStorage.removeItem(RELOADED_KEY);
   if (to.meta.title) setPageTitle(t(to.meta.title));
 });
 // A new language: the title of the page on show too.

@@ -422,6 +422,7 @@ export default {
   map: {
     loading: 'Az út betöltése…',
     loadingSpeed: 'Sebességadatok betöltése…',
+    loadingMap: 'A térkép betöltése…',
     speedFailed: 'A sebességadatok nem töltődtek be',
     notLoaded: 'A térkép nem töltődött be',
     notLoadedText: 'Az út betöltése után jelenik meg.',
@@ -432,6 +433,7 @@ export default {
     unsupported: 'A térkép nem jeleníthető meg',
     unsupportedText:
       'Ez a böngésző nem tud térképet rajzolni: a WebGL ki van kapcsolva, vagy nem támogatott.',
+    unavailableText: 'A térkép nem töltődött be. Töltsd újra az oldalt, és próbáld újra.',
     start: 'Indulás',
     end: 'Érkezés',
     controls: 'Térképvezérlők',

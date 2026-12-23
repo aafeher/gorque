@@ -79,7 +79,11 @@
   // says why, and back to this page after signing in.
   function expire() {
     if (!token.value && !authToken.get()) return;
-    const here = route.meta.requiresAuth && route.fullPath !== '/' ? route.fullPath : null;
+    // Before the first page is in (its chunk on its way, 13.1) the router is nowhere yet:
+    // the page asked for is the one in the address bar.
+    const { pathname, search, hash } = window.location;
+    const shown = route.matched.length ? route : router.resolve(pathname + search + hash);
+    const here = shown.meta.requiresAuth && shown.fullPath !== '/' ? shown.fullPath : null;
     signOut();
     router.push({ path: '/login', query: { expired: '1', ...(here && { redirect: here }) } });
   }

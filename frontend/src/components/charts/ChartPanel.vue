@@ -1,9 +1,17 @@
 <script setup>
   // One chart's plot (R9b's panel draws the metrics' chips above it): the readings over time,
   // the shared cursor with each metric's reading, the picked stretch as its zoom.
-  import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+  import {
+    computed,
+    defineAsyncComponent,
+    nextTick,
+    onBeforeUnmount,
+    onMounted,
+    ref,
+    shallowRef,
+    watch,
+  } from 'vue';
   import { useI18n } from 'vue-i18n';
-  import VueApexCharts from 'vue3-apexcharts';
   import { useCursorStore } from '@/stores/cursorStore';
   import { useRangeStore } from '@/stores/rangeStore';
   import {
@@ -15,6 +23,14 @@
     seriesNames,
   } from './chartTheme';
   import { nearestTime } from './chartSeries';
+
+  // ApexCharts (some 575 kB of the build) comes in a chunk of its own (13.1): the panel, its
+  // chips and its menu are there at once, the plot once it is in. Asked for again twice if
+  // it doesn't load.
+  const VueApexCharts = defineAsyncComponent({
+    loader: () => import('vue3-apexcharts'),
+    onError: (error, retry, fail, attempts) => (attempts <= 2 ? retry() : fail()),
+  });
 
   const props = defineProps({
     // { id, series: [{ key, name, unit, data }] }: a panel of the chart store's panelSeries

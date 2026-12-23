@@ -6,8 +6,7 @@
   import { computed, nextTick, onUnmounted, ref, shallowRef, watch } from 'vue';
   import { useI18n } from 'vue-i18n';
   import { LoaderCircle, Map as MapIcon, MapPinOff } from '@lucide/vue';
-  import maplibregl from 'maplibre-gl';
-  import 'maplibre-gl/dist/maplibre-gl.css';
+  import { loadMaplibre } from '@/components/map/maplibre';
   import '@/assets/map.css';
   import { useTheme } from '@/composables/useTheme';
   import { useFullscreen } from '@/composables/useFullscreen';
@@ -43,6 +42,18 @@
   const mapInstance = shallowRef(null);
   let mapLoaded = false;
   const noWebGL = ref(false);
+  // MapLibre, in a chunk of its own (13.1): 'ready', 'failed', or null while it loads.
+  let maplibregl = null;
+  const lib = ref(null);
+  loadMaplibre().then(
+    (loaded) => {
+      maplibregl = loaded;
+      lib.value = 'ready';
+    },
+    () => {
+      lib.value = 'failed';
+    }
+  );
   const { fullscreen, coversWindow, toggleFullscreen } = useFullscreen(root, () =>
     nextTick(() => mapInstance.value?.resize())
   );
@@ -50,11 +61,13 @@
   const withFix = computed(() => props.routes.filter((r) => r.shown?.points.length));
   const loading = computed(() => props.routes.filter((r) => r.state === 'loading'));
   const failed = computed(() => props.routes.filter((r) => r.state === 'error'));
-  // unsupported: no WebGL; loading: nothing to draw yet; no-gps: all in, none with a
-  // position; failed: none loaded; ready: something on the map.
+  // unavailable: MapLibre didn't load; unsupported: no WebGL; loading: nothing to draw yet
+  // (or MapLibre on its way); no-gps: all in, none with a position; failed: none loaded;
+  // ready: something on the map.
   const status = computed(() => {
+    if (lib.value === 'failed') return 'unavailable';
     if (noWebGL.value) return 'unsupported';
-    if (withFix.value.length) return 'ready';
+    if (withFix.value.length) return lib.value ? 'ready' : 'loading';
     if (loading.value.length) return 'loading';
     if (failed.value.length === props.routes.length) return 'failed';
     return 'no-gps';
@@ -66,6 +79,11 @@
           icon: MapIcon,
           title: t('map.unsupported'),
           description: t('map.unsupportedText'),
+        },
+        unavailable: {
+          icon: MapIcon,
+          title: t('map.unsupported'),
+          description: t('map.unavailableText'),
         },
         'no-gps': {
           icon: MapPinOff,
@@ -359,6 +377,15 @@
         >
           <LoaderCircle class="h-3.5 w-3.5 animate-spin text-accent" aria-hidden="true" />
           {{ t('compare.map.loading', { routes: letters(loading) }, loading.length) }}
+        </p>
+        <p
+          v-else-if="status === 'loading'"
+          class="gq-enter flex items-center gap-2 rounded border border-line-strong bg-surface/95 px-3 py-1.5 text-xs text-fg-secondary shadow-sm"
+          role="status"
+          data-map-state="loading"
+        >
+          <LoaderCircle class="h-3.5 w-3.5 animate-spin text-accent" aria-hidden="true" />
+          {{ t('map.loadingMap') }}
         </p>
         <p
           v-if="failed.length"
