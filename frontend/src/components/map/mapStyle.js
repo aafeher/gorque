@@ -23,6 +23,7 @@ const TOKENS = {
   halo: 'map-halo',
   route: 'accent',
   routeCasing: 'map-casing',
+  routePreview: 'map-preview',
   routeNone: 'faint',
   speed1: 'speed-1',
   speed2: 'speed-2',
@@ -318,7 +319,8 @@ export const RANGE = { source: RANGE_SOURCE, prefix: 'range' };
 export const DIMMED = { 'route-casing': 0.25, 'route-gap': 0.35, 'route-line': 0.3 };
 const isGap = ['==', ['get', 'gap'], true];
 // layer: what the route shows (mapLayer.js): 'speed' colours each piece by its band;
-// 'events' draws it in the accent colour, under the marks of its events.
+// 'events' draws it in the accent colour, under the marks of its events; 'preview' in grey,
+// while its speeds are still loading.
 export function routeLayers(p, { source = ROUTE_SOURCE, prefix = 'route' } = {}, layer = 'speed') {
   return [
     {
@@ -343,27 +345,30 @@ export function routeLayers(p, { source = ROUTE_SOURCE, prefix = 'route' } = {},
       filter: ['!', isGap],
       layout: { 'line-join': 'round', 'line-cap': 'round' },
       paint: {
-        // band: 1–5 by speed, 0 no reading, -1 a route without any speed (accent).
+        // band: 1–5 by speed, 0 no reading, -1 a route without any speed (accent). Events:
+        // all accent; preview: grey, while the speeds are on their way (R14).
         'line-color':
-          layer === 'events'
-            ? p.route
-            : [
-                'match',
-                ['get', 'band'],
-                1,
-                p.speed1,
-                2,
-                p.speed2,
-                3,
-                p.speed3,
-                4,
-                p.speed4,
-                5,
-                p.speed5,
-                0,
-                p.routeNone,
-                p.route,
-              ],
+          layer === 'preview'
+            ? p.routePreview
+            : layer === 'events'
+              ? p.route
+              : [
+                  'match',
+                  ['get', 'band'],
+                  1,
+                  p.speed1,
+                  2,
+                  p.speed2,
+                  3,
+                  p.speed3,
+                  4,
+                  p.speed4,
+                  5,
+                  p.speed5,
+                  0,
+                  p.routeNone,
+                  p.route,
+                ],
         'line-width': 4.5,
       },
     },

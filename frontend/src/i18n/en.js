@@ -320,6 +320,13 @@ export default {
     emptyText: 'Torque sent it empty.',
     metrics: 'Metrics',
     loadingReadings: 'Loading readings…',
+    // A chart whose readings are on their way (R14).
+    loadingAll: 'Loading {total} point | Loading {total} points',
+    loadingPoints: 'Loading {loaded} of {total} points',
+    panelLoading: 'Loading the readings of {names}',
+    queuedNext: 'Queued, loads next',
+    queued: 'Queued',
+    panelFailed: 'Readings not loaded',
     noReadings: 'No readings on this route',
     noData: '· no data',
     // The chart layout (11.2, R9b).
@@ -404,6 +411,8 @@ export default {
   },
   map: {
     loading: 'Loading route…',
+    loadingSpeed: 'Loading speed data…',
+    speedFailed: 'Speed data not loaded',
     notLoaded: 'Map not loaded',
     notLoadedText: 'It appears once the route loads.',
     empty: 'No readings in this route',

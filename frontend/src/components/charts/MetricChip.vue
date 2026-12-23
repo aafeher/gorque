@@ -29,7 +29,8 @@
   const emit = defineEmits(['move', 'own', 'remove']);
   const { t } = useI18n();
 
-  const hasData = computed(() => props.metric.data.length > 0);
+  // Readings on the route: here, or on their way (R14).
+  const hasData = computed(() => props.metric.data.length > 0 || !!props.metric.present);
   const reason = (target) =>
     target.refused === 'full'
       ? t('chart.full', { n: target.count })

@@ -12,7 +12,7 @@ import { durationParts, formatDuration } from './routeFormat.js';
 
 // Torque names its values by PID; standard OBD ones are sent without a leading zero ("kd"),
 // so the zero-padded spelling ("k0d") is read too.
-const KEYS = {
+export const KEYS = {
   lat: ['kff1006'],
   lon: ['kff1005'],
   obdSpeed: ['kd', 'k0d'], // km/h, from the car
@@ -182,6 +182,14 @@ export function summarizeRoute(data, session = null) {
         ? (fuel.litres / distanceKm) * 100
         : null,
   };
+}
+
+// The server's figures of a route (GET /session/stats, the same rules) as summarizeRoute()
+// gives them: its times as dates. Null without them.
+export function serverSummary(stats) {
+  if (!stats) return null;
+  const date = (at) => (at ? new Date(at) : null);
+  return { ...stats, maxKmhAt: date(stats.maxKmhAt), maxRpmAt: date(stats.maxRpmAt) };
 }
 
 const clock = dateFormat({

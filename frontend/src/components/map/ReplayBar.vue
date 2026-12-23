@@ -19,6 +19,9 @@
     times: { type: Array, default: () => [] },
     // While the route loads, or when it could not be loaded.
     disabled: { type: Boolean, default: false },
+    // The route is drawn, its speeds are still on their way (R14): the bar is shown faded,
+    // out of reach until they are in.
+    waiting: { type: Boolean, default: false },
   });
 
   const { t } = useI18n();
@@ -173,8 +176,10 @@
     :aria-label="t('replay.bar')"
     data-replay
     :data-compact="compact || undefined"
-    class="flex flex-wrap items-center border-t border-line bg-surface px-3"
-    :class="compact ? 'gap-x-2.5 gap-y-1.5 py-2.5' : 'gap-3 py-2'"
+    :data-replay-waiting="waiting || undefined"
+    :inert="waiting || undefined"
+    class="flex flex-wrap items-center border-t border-line bg-surface px-3 transition-opacity"
+    :class="[compact ? 'gap-x-2.5 gap-y-1.5 py-2.5' : 'gap-3 py-2', { 'opacity-[.45]': waiting }]"
   >
     <button
       type="button"

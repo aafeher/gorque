@@ -67,8 +67,9 @@
   const palette = ref(readPalette());
   watch(theme.isDark, () => (palette.value = readPalette()), { flush: 'post' });
 
-  // loading: each chart's frame, its readings on the way; error: the page says why
-  // (RouteLoadError), the charts just wait; empty: a route without records.
+  // loading: each chart's frame, until the route's fields are known; then each chart says
+  // how far its own readings are (R14). error: the page says why (RouteLoadError), the
+  // charts just wait; empty: a route without records.
   const state = computed(() => {
     const asked =
       chartStore.currentDeviceId === props.selectedDeviceId &&
@@ -76,7 +77,7 @@
     if (chartStore.loading || chartStore.configLoading) return 'loading';
     if (chartStore.error) return 'error';
     if (!asked || !chartStore.initialized) return 'loading';
-    return Object.keys(chartStore.chartData).length ? 'ready' : 'empty';
+    return chartStore.presentKeys.size ? 'ready' : 'empty';
   });
   const ready = computed(() => state.value === 'ready');
   // Without the server's list of metrics the ready-made layouts still work, and the page
@@ -328,7 +329,7 @@
     />
 
     <template v-else>
-      <RangeBar :data="chartStore.chartData" class="mb-3" />
+      <RangeBar :data="chartStore.summaryData" class="mb-3" />
       <div class="flex flex-col gap-3" :class="{ 'select-none': drag.state.active }">
         <LayoutPanel
           v-for="(panel, i) in panels"

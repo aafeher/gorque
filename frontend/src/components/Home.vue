@@ -82,8 +82,9 @@
     { immediate: true }
   );
 
-  // The route's records: one download for the tiles, the map and the charts. While it runs,
-  // a thin bar along the top; when it fails, one note with "Try again" (7.1).
+  // The route's records, shared by the tiles, the map and the charts, come a piece at a time
+  // (R14). While they come, a thin bar along the top, lit as far as they are; when a piece
+  // fails, one note with "Try again", which goes on from there (7.1).
   const mapStore = useMapStore();
   const chartStore = useChartStore();
   const routeLoading = computed(() => !!currentItem.value && mapStore.loading);
@@ -91,7 +92,9 @@
     currentItem.value && !mapStore.loading ? mapStore.error : null
   );
   const retryRoute = () => {
-    if (currentItem.value) chartStore.fetchChartData(selectedDeviceId.value, currentItem.value.id);
+    if (!currentItem.value) return;
+    chartStore.fetchChartConfigurations();
+    mapStore.retry();
   };
 
   const handleDeviceSelected = (device) => {
@@ -114,6 +117,7 @@
     <BaseProgress
       v-if="routeLoading"
       :label="t('route.loadingRoute')"
+      :value="mapStore.progress"
       class="fixed inset-x-0 top-0 z-[60]"
       data-route-progress
     />

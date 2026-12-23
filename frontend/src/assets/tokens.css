@@ -57,6 +57,7 @@
   --color-series-5: 37 99 235; /* #2563EB blue */
   --color-series-6: 234 88 12; /* #EA580C orange */
   --color-map-casing: 255 255 255; /* outline under the route line */
+  --color-map-preview: 120 130 143; /* #78828F the route while its speeds load (R14): 3:1 */
 
   /* Base map (components/map/mapStyle.js): quiet, so the route stands out. */
   --color-map-land: 233 237 241; /* #E9EDF1 = sunken */
@@ -135,6 +136,7 @@
   --color-series-5: 89 157 242; /* #599DF2 blue */
   --color-series-6: 228 125 31; /* #E47D1F orange */
   --color-map-casing: 10 12 15; /* #0A0C0F */
+  --color-map-preview: 92 101 115; /* #5C6573 */
 
   --color-map-land: 14 18 22; /* #0E1216 = sunken */
   --color-map-area: 18 22 27; /* #12161B */

@@ -137,6 +137,23 @@ export const api = {
   getSessions: (deviceId) => request('/session', { query: { 'device-id': deviceId } }),
   // Distance, duration, speeds and a speed profile of every route of a vehicle (8.1).
   getSessionStats: (deviceId) => request('/session/stats', { query: { 'device-id': deviceId } }),
-  getSessionData: (deviceId, sessionId) =>
-    request('/data', { query: { 'device-id': deviceId, 'session-id': sessionId } }),
+  // The route's records; optionally only some fields ([keys]) and a stretch [from, to) of it
+  // (epoch ms), to load it a piece at a time (R14).
+  getSessionData: (deviceId, sessionId, { fields, from, to, signal } = {}) =>
+    request('/data', {
+      query: {
+        'device-id': deviceId,
+        'session-id': sessionId,
+        ...(fields && { fields: fields.join(',') }),
+        ...(from !== undefined && { from }),
+        ...(to !== undefined && { to }),
+      },
+      signal,
+    }),
+  // How many readings each field of a route has, and the window they are read from.
+  getSessionFields: (deviceId, sessionId, { signal } = {}) =>
+    request('/data/fields', {
+      query: { 'device-id': deviceId, 'session-id': sessionId },
+      signal,
+    }),
 };

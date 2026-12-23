@@ -4,7 +4,7 @@
   import { LoaderCircle, Map as MapIcon, MapPinOff } from '@lucide/vue';
   import { useMapStore } from '@/stores/mapStore';
   import { useTheme } from '@/composables/useTheme';
-  import { dateFormat, hourClock, locale } from '@/i18n/locale';
+  import { dateFormat, hourClock, locale, numberFormat } from '@/i18n/locale';
   import {
     DIMMED,
     RANGE,
@@ -29,6 +29,7 @@
   import MapControls from '@/components/map/MapControls.vue';
   import ReplayBar from '@/components/map/ReplayBar.vue';
   import BaseEmptyState from '@/components/ui/BaseEmptyState.vue';
+  import BaseProgress from '@/components/ui/BaseProgress.vue';
   import maplibregl from 'maplibre-gl';
   import 'maplibre-gl/dist/maplibre-gl.css';
 
@@ -83,8 +84,9 @@
   const spoken = ref('');
 
   // The route asked for: what the map shows of it (7.1). loading: the base map stays, with a
-  // note on top; error: the page says why (RouteLoadError), the map just waits; empty: no
-  // records at all; no-gps: records, but not one position.
+  // note on top, until the track is in; error: the page says why (RouteLoadError), the map
+  // just waits; empty: no records at all; no-gps: records, but not one position. Ready with
+  // the speeds still on their way (R14): the route in grey, and how far they are.
   const isAskedFor = () =>
     mapStore.currentDeviceId === props.selectedDeviceId &&
     mapStore.currentSessionId === props.selectedSessionId;
@@ -92,12 +94,16 @@
   // The browser can't draw maps at all (no WebGL).
   const noWebGL = ref(false);
   const status = computed(() => {
-    if (mapStore.loading || (!isAskedFor() && !mapStore.error)) return 'loading';
-    if (!isAskedFor()) return 'error';
-    if (!Object.keys(mapStore.dataMap.data || {}).length) return 'empty';
+    if (!isAskedFor()) return 'loading';
+    if (!mapStore.trackReady) return mapStore.error && !mapStore.loading ? 'error' : 'loading';
+    if (!mapStore.fieldKeys.length) return 'empty';
     if (noWebGL.value) return 'unsupported';
     return noFix.value ? 'no-gps' : 'ready';
   });
+  // What the route line shows: the layer picked, or grey until the speeds are in.
+  const shownLayer = () => (mapStore.speedReady ? mapLayer.value : 'preview');
+  const percent = numberFormat({ style: 'percent', maximumFractionDigits: 0 });
+  const speedPercent = computed(() => percent.format(mapStore.speedProgress));
   const mapState = computed(
     () =>
       ({
@@ -117,15 +123,16 @@
         clearRoute();
         replay.reset();
       }
-      mapStore.fetchMapData(deviceId, sessionId);
+      mapStore.openRoute(deviceId, sessionId);
     },
     { immediate: true }
   );
-  // Drawn once its records are in (also after "Try again"). After the DOM update, so the
-  // container is there for the first route.
+  // Drawn once its track is in (also after "Try again"), in grey, and again in colour once
+  // the speeds are in too. After the DOM update, so the container is there for the first
+  // route.
   watch(
-    () => status.value === 'ready' || status.value === 'no-gps',
-    (ready) => {
+    () => [status.value === 'ready' || status.value === 'no-gps', mapStore.speedReady],
+    ([ready]) => {
       if (!ready) return;
       if (mapInstance.value) updateMap();
       else initMap();
@@ -139,7 +146,7 @@
     isDark,
     () => {
       if (!mapInstance.value || !mapLoaded) return;
-      applyPalette(mapInstance.value, readMapPalette(), mapLayer.value);
+      applyPalette(mapInstance.value, readMapPalette(), shownLayer());
       showRange(false); // the palette brings the full opacity back
     },
     { flush: 'post' }
@@ -147,16 +154,16 @@
   // Speed or Events (R8): the route's colours, and the marks of its events.
   watch(
     mapLayer,
-    (layer) => {
+    () => {
       if (!mapInstance.value || !mapLoaded) return;
-      applyPalette(mapInstance.value, readMapPalette(), layer);
+      applyPalette(mapInstance.value, readMapPalette(), shownLayer());
       showRange(false);
       showEvents();
     },
     { flush: 'post' }
   );
   function showEvents() {
-    if (mapLayer.value === 'events' && drawn.value) {
+    if (mapLayer.value === 'events' && drawn.value && !drawn.value.preview) {
       marks.show(events);
       marks.dim(rangeStore.range);
     } else {
@@ -275,18 +282,20 @@
     mapInstance.value.on('load', () => {
       mapLoaded = true;
       // The theme may have changed while the map was loading.
-      applyPalette(mapInstance.value, readMapPalette(), mapLayer.value);
+      applyPalette(mapInstance.value, readMapPalette(), shownLayer());
       updateMap();
     });
   }
 
   function updateMap() {
     const map = mapInstance.value;
-    if (!map || !mapLoaded || !isAskedFor() || !Object.keys(mapStore.dataMap.data || {}).length) {
-      return;
-    }
-    const key = `${props.selectedDeviceId}/${props.selectedSessionId}`;
+    if (!map || !mapLoaded || !isAskedFor() || !mapStore.trackReady) return;
+    const route = `${props.selectedDeviceId}/${props.selectedSessionId}`;
+    const preview = !mapStore.speedReady;
+    const key = `${route}/${preview ? 'preview' : 'full'}`;
     if (drawnKey === key) return;
+    // The same route in colour now: it stays where it is.
+    const again = drawnKey === `${route}/preview`;
     drawnKey = key;
 
     const shown = speedRoute(mapStore.dataMap.data);
@@ -298,15 +307,17 @@
 
     if (map.getSource(ROUTE_SOURCE)) {
       map.getSource(ROUTE_SOURCE).setData(shown.route);
+      applyPalette(map, readMapPalette(), shownLayer());
     } else {
       map.addSource(ROUTE_SOURCE, { type: 'geojson', data: shown.route });
-      for (const layer of routeLayers(readMapPalette(), {}, mapLayer.value)) map.addLayer(layer);
+      for (const layer of routeLayers(readMapPalette(), {}, shownLayer())) map.addLayer(layer);
       map.addSource(RANGE_SOURCE, { type: 'geojson', data: NO_FEATURES });
-      for (const layer of routeLayers(readMapPalette(), RANGE, mapLayer.value)) {
+      for (const layer of routeLayers(readMapPalette(), RANGE, shownLayer())) {
         map.addLayer(layer);
       }
     }
     drawn.value = {
+      preview,
       // A single fix is a point without a line: nothing for the legend to explain.
       source: shown.route.features.length ? shown.source : null,
       hasUnknown: shown.hasUnknown,
@@ -315,14 +326,14 @@
 
     routePoints = shown.points;
     track = shown.track;
-    events = routeEvents(mapStore.dataMap.data, track);
+    events = preview ? [] : routeEvents(mapStore.dataMap.data, track);
     eventKinds.value = [...new Set(events.map((event) => event.kind))];
     addRouteMarkers(shown);
     updateCursor();
     showRange(false);
     // The first route jumps into view; from one route to the next the map flies (7.2), unless
     // the system asks for reduced motion (MapLibre then jumps by itself).
-    fitPoints(routePoints, shownOnce, SWITCH_MS);
+    if (!again) fitPoints(routePoints, shownOnce, SWITCH_MS);
     shownOnce = true;
     // After the legend is on the page, so the labels keep clear of it.
     nextTick(showEvents);
@@ -609,6 +620,28 @@
         {{ t('map.loading') }}
       </p>
 
+      <div
+        v-else-if="status === 'ready' && drawn?.preview"
+        class="gq-enter absolute left-1/2 top-3 z-[4] flex w-[min(260px,calc(100%-6.5rem))] -translate-x-1/2 flex-col gap-2 rounded border border-line-strong bg-surface/95 px-3.5 py-2.5 text-[13px] text-fg shadow-sm"
+        data-map-state="speed"
+        :data-map-failed="mapStore.error ? '' : undefined"
+      >
+        <p class="flex items-baseline justify-between gap-3">
+          <span role="status">{{
+            mapStore.error ? t('map.speedFailed') : t('map.loadingSpeed')
+          }}</span>
+          <span v-if="!mapStore.error" class="font-mono text-fg-secondary" aria-hidden="true">
+            {{ speedPercent }}
+          </span>
+        </p>
+        <BaseProgress
+          v-if="!mapStore.error"
+          :value="mapStore.speedProgress"
+          :label="t('map.loadingSpeed')"
+          size="md"
+        />
+      </div>
+
       <BaseEmptyState
         v-else-if="status !== 'ready'"
         class="absolute inset-0 z-10"
@@ -635,7 +668,7 @@
       />
 
       <SpeedLegend
-        v-if="drawn?.source && status === 'ready' && mapLayer === 'speed'"
+        v-if="drawn?.source && !drawn.preview && status === 'ready' && mapLayer === 'speed'"
         :source="drawn.source"
         :has-unknown="drawn.hasUnknown"
         :has-gap="drawn.hasGap"
@@ -643,7 +676,7 @@
         data-map-overlay
       />
       <EventLegend
-        v-if="drawn && status === 'ready' && mapLayer === 'events'"
+        v-if="drawn && !drawn.preview && status === 'ready' && mapLayer === 'events'"
         :kinds="eventKinds"
         class="absolute left-2 top-2 z-[3] md:bottom-2 md:top-auto"
         data-map-overlay
@@ -655,7 +688,8 @@
     <ReplayBar
       v-if="status !== 'empty'"
       :times="readingTimes"
-      :disabled="status === 'loading' || status === 'error'"
+      :disabled="status === 'loading' || status === 'error' || !mapStore.speedReady"
+      :waiting="status === 'ready' && !mapStore.speedReady"
     />
   </div>
 </template>

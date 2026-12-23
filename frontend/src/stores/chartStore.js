@@ -1,9 +1,10 @@
 import { defineStore } from 'pinia';
-import { ref, computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { api } from '@/api/client';
 import { useMapStore } from '@/stores/mapStore';
 import { useLayoutStore } from '@/stores/layoutStore';
 import { seriesPoints } from '@/components/charts/chartSeries';
+import { panelLoad } from './routeLoad.js';
 import { locale } from '@/i18n/locale';
 import { metricName } from '@/i18n';
 
@@ -29,18 +30,23 @@ export const BUILTIN_METRICS = [
 // Torque writes some names without a space before the bracket: "Engine Load(Absolute)".
 export const tidyName = (name) => String(name || '').replace(/(\S)\(/g, '$1 (');
 
-// A reading the charts can draw: a number.
-const isReading = (value) => value !== null && value !== '' && Number.isFinite(Number(value));
-
 export const useChartStore = defineStore('chart', () => {
-  const chartData = ref({});
-  const initialized = ref(false);
-  const loading = ref(false);
-  const error = ref(null);
+  // The route's records, as far as they are in: mapStore loads them a piece at a time (R14).
+  const mapStore = useMapStore();
+  const chartData = computed(() => mapStore.dataMap.data);
+  // The records the tiles were worked out from (track and speeds), for the picked stretch's
+  // figures to agree with them.
+  const summaryData = computed(() => mapStore.summaryData || {});
+  const currentDeviceId = computed(() => mapStore.currentDeviceId);
+  const currentSessionId = computed(() => mapStore.currentSessionId);
+  // Until the route's fields are known; after that each chart says how far its readings are.
+  const initialized = computed(() => mapStore.initialized);
+  const error = computed(() => (mapStore.initialized ? null : mapStore.error));
+  const loading = computed(
+    () => !!mapStore.currentSessionId && !mapStore.initialized && !mapStore.error
+  );
   // Every metric the server knows: { key, name, unit }, its names in English.
   const metricList = ref(BUILTIN_METRICS);
-  const currentDeviceId = ref(null);
-  const currentSessionId = ref(null);
   const configLoading = ref(false);
   // Without the server's list the charts know the ready-made layouts' metrics only.
   const configError = ref(null);
@@ -74,13 +80,8 @@ export const useChartStore = defineStore('chart', () => {
   const unitOf = (key) => metricOf(key).unit;
 
   // The metrics with a reading somewhere on this route, by name: what "+ metric" offers.
-  const presentKeys = computed(() => {
-    const keys = new Set();
-    for (const row of Object.values(chartData.value)) {
-      for (const key in row) if (!keys.has(key) && isReading(row[key])) keys.add(key);
-    }
-    return keys;
-  });
+  // Known before the readings come (GET /data/fields).
+  const presentKeys = computed(() => new Set(mapStore.fieldKeys));
   const available = computed(() => {
     const collator = new Intl.Collator(locale.value);
     return [...catalogue.value.values()]
@@ -88,24 +89,64 @@ export const useChartStore = defineStore('chart', () => {
       .sort((a, b) => collator.compare(a.name, b.name));
   });
 
-  // Each metric's points, worked out once a route, when a chart first asks for them.
-  const pointsOf = computed(() => {
+  // Each metric's points, worked out when a chart first asks for them and again only when
+  // more of its readings came, so a chart that is in is not drawn again as the others come.
+  const pointsCache = new Map();
+  function pointsOf(key) {
     const rows = chartData.value;
-    const cache = new Map();
-    return (key) => {
-      if (!cache.has(key)) cache.set(key, seriesPoints(rows, key));
-      return cache.get(key);
-    };
-  });
+    const route = mapStore.counts;
+    const count = mapStore.points[key] || 0;
+    const hit = pointsCache.get(key);
+    if (hit && hit.route === route && hit.count === count) return hit.data;
+    const data = seriesPoints(rows, key);
+    pointsCache.set(key, { route, count, data });
+    return data;
+  }
 
-  // The panels of the layout on show, each with its series: { id, series: [{ key, name,
-  // unit, data }] }.
+  // The panels of the layout on show, each with its series and how far their readings are:
+  // { id, series: [{ key, name, unit, data }], load: routeLoad.js panelLoad() }. A panel that
+  // did not change is the same object as before.
   const layout = useLayoutStore();
-  const panelSeries = computed(() =>
-    layout.panels.map((panel) => ({
-      id: panel.id,
-      series: panel.metrics.map((key) => ({ ...metricOf(key), data: pointsOf.value(key) })),
-    }))
+  let shownPanels = new Map();
+  const sameSeries = (a, b) =>
+    a.length === b.length &&
+    a.every(
+      (s, i) =>
+        s.key === b[i].key &&
+        s.name === b[i].name &&
+        s.unit === b[i].unit &&
+        s.data === b[i].data &&
+        s.present === b[i].present
+    );
+  const sameLoad = (a, b) =>
+    a.state === b.state && a.loaded === b.loaded && a.total === b.total && a.place === b.place;
+  const panelSeries = computed(() => {
+    const state = mapStore.loadState;
+    const next = new Map();
+    const list = layout.panels.map((panel) => {
+      // present: the route has readings of it, in or still on their way.
+      const series = panel.metrics.map((key) => ({
+        ...metricOf(key),
+        data: pointsOf(key),
+        present: presentKeys.value.has(key),
+      }));
+      const load = panelLoad(panel.metrics, state);
+      const before = shownPanels.get(panel.id);
+      const value =
+        before && sameSeries(before.series, series) && sameLoad(before.load, load)
+          ? before
+          : { id: panel.id, series, load };
+      next.set(panel.id, value);
+      return value;
+    });
+    shownPanels = next;
+    return list;
+  });
+  // The charts' metrics are loaded in their order, after the route's track and speeds.
+  watch(
+    () => layout.panels.map((panel) => ({ id: panel.id, keys: panel.metrics })),
+    (panels) => mapStore.want(panels),
+    { immediate: true, deep: true }
   );
 
   async function fetchChartConfigurations() {
@@ -128,46 +169,16 @@ export const useChartStore = defineStore('chart', () => {
     }
   }
 
-  // The newest request; an older one that finishes later changes nothing.
-  let latestRequest = 0;
-
-  async function fetchChartData(deviceId, sessionId) {
-    if (
-      initialized.value &&
-      currentDeviceId.value === deviceId &&
-      currentSessionId.value === sessionId
-    ) {
-      return;
-    }
-
-    const request = ++latestRequest;
-    loading.value = true;
-    error.value = null;
-
-    try {
-      // The route's records come from the map store: the map, the summary tiles and the
-      // charts all use one download. The chart settings come at the same time.
-      const mapStore = useMapStore();
-      await Promise.all([fetchChartConfigurations(), mapStore.fetchMapData(deviceId, sessionId)]);
-      if (request !== latestRequest) return;
-      if (mapStore.currentDeviceId !== deviceId || mapStore.currentSessionId !== sessionId) {
-        throw mapStore.error || new Error('Could not load the route data');
-      }
-
-      chartData.value = mapStore.dataMap?.data || {};
-      currentDeviceId.value = deviceId;
-      currentSessionId.value = sessionId;
-      initialized.value = true;
-    } catch (err) {
-      if (request !== latestRequest) return;
-      error.value = err;
-    } finally {
-      if (request === latestRequest) loading.value = false;
-    }
+  // Shows a route's charts: the metric list (once) and the route's records, a piece at a
+  // time.
+  function fetchChartData(deviceId, sessionId) {
+    fetchChartConfigurations();
+    mapStore.openRoute(deviceId, sessionId);
   }
 
   return {
     chartData,
+    summaryData,
     panelSeries,
     available,
     presentKeys,

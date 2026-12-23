@@ -8,6 +8,7 @@
   import { Ellipsis, GripVertical, MoveHorizontal, Trash } from '@lucide/vue';
   import BaseMenu from '../ui/BaseMenu.vue';
   import ChartPanel from './ChartPanel.vue';
+  import PanelLoad from './PanelLoad.vue';
   import MetricChip from './MetricChip.vue';
   import MetricPicker from './MetricPicker.vue';
   import { seriesColor, unitGroups } from './chartTheme';
@@ -273,8 +274,13 @@
       </BaseMenu>
     </div>
 
+    <PanelLoad
+      v-if="panel.series.length && panel.load && panel.load.state !== 'ready'"
+      :load="panel.load"
+      :label="names"
+    />
     <ChartPanel
-      v-if="panel.series.length"
+      v-else-if="panel.series.length"
       :chart="panel"
       :label="names"
       :palette="palette"

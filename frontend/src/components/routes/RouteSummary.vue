@@ -1,13 +1,14 @@
 <script setup>
   // The summary tiles of the selected route: distance, duration, speeds, consumption and RPM,
-  // worked out from the route's records (the same request the map makes, shared). Under each
-  // value (8.3): bars of the route and the drives before it, and their average, from the
-  // route figures the list has (GET /session/stats).
+  // worked out from the route's records (the ones the map loads, shared) once its speeds are
+  // in; until then (R14) the figures the route list has from the server, worked out by the
+  // same rules. Under each value (8.3): bars of the route and the drives before it, and
+  // their average, from those figures (GET /session/stats).
   import { computed, watch } from 'vue';
   import { useI18n } from 'vue-i18n';
   import { useMapStore } from '@/stores/mapStore';
   import BaseSkeleton from '../ui/BaseSkeleton.vue';
-  import { summarizeRoute, summaryTiles } from './routeStats';
+  import { serverSummary, summarizeRoute, summaryTiles } from './routeStats';
   import { tileContext } from './routeContext';
 
   const props = defineProps({
@@ -25,20 +26,22 @@
 
   watch(
     () => [props.deviceId, props.sessionId],
-    ([deviceId, sessionId]) => mapStore.fetchMapData(deviceId, sessionId),
+    ([deviceId, sessionId]) => mapStore.openRoute(deviceId, sessionId),
     { immediate: true }
   );
 
   const ready = computed(
     () =>
-      mapStore.initialized &&
+      !!mapStore.summaryData &&
       mapStore.currentDeviceId === props.deviceId &&
       mapStore.currentSessionId === props.sessionId
   );
-  const failed = computed(() => !ready.value && !mapStore.loading && !!mapStore.error);
-  const tiles = computed(() =>
-    ready.value ? summaryTiles(summarizeRoute(mapStore.dataMap.data, props.session)) : null
-  );
+  const early = computed(() => serverSummary(props.stats?.[props.sessionId]));
+  const tiles = computed(() => {
+    if (ready.value) return summaryTiles(summarizeRoute(mapStore.summaryData, props.session));
+    return early.value ? summaryTiles(early.value) : null;
+  });
+  const failed = computed(() => !tiles.value && !mapStore.loading && !!mapStore.error);
   const context = computed(() => tileContext(props.routes, props.stats, props.sessionId));
   // [tile id, label key], as the tiles come.
   const placeholders = [
