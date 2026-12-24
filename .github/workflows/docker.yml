@@ -38,7 +38,7 @@ jobs:
       id: backend-meta
       uses: docker/metadata-action@v5
       with:
-        images: ghcr.io/${{ github.repository }}-backend
+        images: ghcr.io/${{ github.repository }}/backend
         tags: |
           type=raw,value=latest,enable={{is_default_branch}}
           type=semver,pattern={{version}}
@@ -61,7 +61,7 @@ jobs:
       id: frontend-meta
       uses: docker/metadata-action@v5
       with:
-        images: ghcr.io/${{ github.repository }}-frontend
+        images: ghcr.io/${{ github.repository }}/frontend
         tags: |
           type=raw,value=latest,enable={{is_default_branch}}
           type=semver,pattern={{version}}
