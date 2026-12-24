@@ -1,9 +1,11 @@
 import { defineConfig, loadEnv } from 'vite';
 import vue from '@vitejs/plugin-vue';
+import { readFileSync } from 'fs';
 import { resolve } from 'path';
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
+  const { version } = JSON.parse(readFileSync(resolve(__dirname, 'package.json'), 'utf8'));
 
   return {
     plugins: [vue()],
@@ -14,6 +16,8 @@ export default defineConfig(({ mode }) => {
       __VUE_I18N_LEGACY_API__: false,
       __INTLIFY_PROD_DEVTOOLS__: false,
       __INTLIFY_DROP_MESSAGE_COMPILER__: false,
+      // The app's version (package.json), shown on the settings page (src/version.js).
+      __APP_VERSION__: JSON.stringify(version),
     },
     resolve: {
       alias: {

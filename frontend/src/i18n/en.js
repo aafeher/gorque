@@ -250,6 +250,8 @@ export default {
     kicker: 'Account',
     title: 'Settings',
     sections: 'Settings sections',
+    // the app's version (package.json)
+    version: 'Version {version}',
     password: { title: 'Password' },
     profile: {
       title: 'Profile',

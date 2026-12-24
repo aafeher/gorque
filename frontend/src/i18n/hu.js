@@ -243,6 +243,8 @@ export default {
     kicker: 'Fiók',
     title: 'Beállítások',
     sections: 'A beállítások részei',
+    // the app's version (package.json)
+    version: 'Verzió {version}',
     password: { title: 'Jelszó' },
     profile: {
       title: 'Profil',
