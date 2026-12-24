@@ -10,6 +10,7 @@
   import { CircleAlert, LogOut } from '@lucide/vue';
   import { describeError } from '@/api/errors';
   import { useAccountStore } from '@/stores/accountStore';
+  import { appVersion } from '@/version';
   import BaseButton from './ui/BaseButton.vue';
   import BaseEmptyState from './ui/BaseEmptyState.vue';
   import BaseSkeleton from './ui/BaseSkeleton.vue';
@@ -159,6 +160,13 @@
       >
         {{ t('account.signOut') }}
       </BaseButton>
+      <p
+        v-if="appVersion"
+        class="hidden px-1 font-mono text-xs text-muted lg:block"
+        data-app-version
+      >
+        {{ t('settings.version', { version: appVersion }) }}
+      </p>
     </div>
 
     <div class="flex min-w-0 max-w-[820px] flex-1 flex-col gap-4">
@@ -235,6 +243,9 @@
       >
         {{ t('account.signOut') }}
       </BaseButton>
+      <p v-if="appVersion" class="font-mono text-xs text-muted lg:hidden" data-app-version>
+        {{ t('settings.version', { version: appVersion }) }}
+      </p>
     </div>
   </main>
 </template>
