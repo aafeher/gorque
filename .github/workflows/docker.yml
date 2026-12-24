@@ -3,6 +3,8 @@ name: Build and Push Multi-Arch Docker Images
 on:
   push:
     branches: [ "main" ]
+    # A release: the images also get the version as their tag.
+    tags: [ "v*.*.*" ]
 
 jobs:
   build-and-push:
@@ -31,6 +33,19 @@ jobs:
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}
 
+    # The image's tags: latest for a push to main; 0.2.0 and 0.2 for a version tag (v0.2.0).
+    - name: Name the backend image's tags
+      id: backend-meta
+      uses: docker/metadata-action@v5
+      with:
+        images: ghcr.io/${{ github.repository }}-backend
+        tags: |
+          type=raw,value=latest,enable={{is_default_branch}}
+          type=semver,pattern={{version}}
+          type=semver,pattern={{major}}.{{minor}}
+        # latest only from main, not from a version tag as well
+        flavor: latest=false
+
     - name: Build and push backend image
       uses: docker/build-push-action@v5
       with:
@@ -38,7 +53,21 @@ jobs:
         file: ./backend/Dockerfile.prod
         platforms: linux/amd64,linux/arm64
         push: true
-        tags: ghcr.io/${{ github.repository }}-backend:latest
+        tags: ${{ steps.backend-meta.outputs.tags }}
+        labels: ${{ steps.backend-meta.outputs.labels }}
+
+    # The image's tags: latest for a push to main; 0.2.0 and 0.2 for a version tag (v0.2.0).
+    - name: Name the frontend image's tags
+      id: frontend-meta
+      uses: docker/metadata-action@v5
+      with:
+        images: ghcr.io/${{ github.repository }}-frontend
+        tags: |
+          type=raw,value=latest,enable={{is_default_branch}}
+          type=semver,pattern={{version}}
+          type=semver,pattern={{major}}.{{minor}}
+        # latest only from main, not from a version tag as well
+        flavor: latest=false
 
     - name: Build and push frontend image
       uses: docker/build-push-action@v5
@@ -47,4 +76,5 @@ jobs:
         file: ./frontend/Dockerfile.prod
         platforms: linux/amd64,linux/arm64
         push: true
-        tags: ghcr.io/${{ github.repository }}-frontend:latest
+        tags: ${{ steps.frontend-meta.outputs.tags }}
+        labels: ${{ steps.frontend-meta.outputs.labels }}
