@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-24
+
+### Changed
+
+- The Docker images are published as `ghcr.io/aafeher/gorque/backend` and `ghcr.io/aafeher/gorque/frontend`, instead of `gorque-backend` and `gorque-frontend`. The tags are the same as before: `latest` from `main`, plus the version (`0.2.1`) and `0.2`.
+  - To upgrade, pull the images from the new names.
+  - The old names get no new images. Their `latest`, `0.2.0` and `0.2` tags stay as they are, at 0.2.0.
+
 ## [0.2.0] - 2026-12-24
 
 This release brings a redesigned web app and the read-only API endpoints it uses.
@@ -128,7 +136,8 @@ The first version:
 - Sign up and sign in with JWT.
 - A web app with the vehicles, their routes, a map and charts, and a profile page.
 
-[Unreleased]: https://github.com/aafeher/gorque/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/aafeher/gorque/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/aafeher/gorque/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/aafeher/gorque/compare/v0.1.7...v0.2.0
 [0.1.7]: https://github.com/aafeher/gorque/compare/v0.1.6...v0.1.7
 [0.1.6]: https://github.com/aafeher/gorque/compare/v0.1.5...v0.1.6
