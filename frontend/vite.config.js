@@ -7,6 +7,14 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [vue()],
+    // vue-i18n's build flags (its esm-bundler build warns without them): Composition API
+    // only, messages compiled at run time, no devtools in production.
+    define: {
+      __VUE_I18N_FULL_INSTALL__: true,
+      __VUE_I18N_LEGACY_API__: false,
+      __INTLIFY_PROD_DEVTOOLS__: false,
+      __INTLIFY_DROP_MESSAGE_COMPILER__: false,
+    },
     resolve: {
       alias: {
         '@': resolve(__dirname, 'src'),
@@ -30,10 +38,16 @@ export default defineConfig(({ mode }) => {
       outDir: 'dist',
       assetsDir: 'assets',
       sourcemap: mode === 'development',
+      // MapLibre (940 kB) and ApexCharts (575 kB) can't be made smaller and come on demand;
+      // the app's own chunks stay far below this.
+      chunkSizeWarningLimit: 1000,
       rollupOptions: {
         output: {
+          // Vue and its libraries change seldom: in a chunk of their own, kept by browsers
+          // across new versions of the app. MapLibre and ApexCharts get theirs as they are
+          // loaded on demand (13.1).
           manualChunks: {
-            vendor: ['vue', 'vue-router'],
+            vendor: ['vue', 'vue-router', 'pinia', 'vue-i18n'],
           },
         },
       },

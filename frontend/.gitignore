@@ -1,2 +1,5 @@
 .env
 node_modules
+
+# Local browser checks, screenshots and a demo token (see e2e/README.md)
+/e2e/

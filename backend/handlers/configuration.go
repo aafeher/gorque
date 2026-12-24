@@ -24,11 +24,14 @@ func GetConfiguration(c *gin.Context) {
 		YAxisTitle string          `json:"yAxisTitle"`
 		Variables  []ChartVariable `json:"variables"`
 	}
+	// Metrics: every metric Torque can upload, for the charts' metric picker.
 	type Configuration struct {
-		Charts []ConfigurationChart `json:"charts"`
+		Charts  []ConfigurationChart `json:"charts"`
+		Metrics []models.Metric      `json:"metrics"`
 	}
 
 	configuration := Configuration{
+		Metrics: models.Metrics(),
 		Charts: []ConfigurationChart{
 			{
 				ID:         1,

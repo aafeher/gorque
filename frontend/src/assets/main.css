@@ -1,3 +1,5 @@
+@import './tokens.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -7,11 +9,91 @@
     @apply antialiased;
   }
 
+  /* No tabular-nums here: Inter's tabular figures also widen the hyphen ("Speed - colored").
+     Numbers are set in JetBrains Mono, whose digits are equal width anyway. */
   body {
-    @apply bg-gray-50 text-gray-900 transition-colors duration-200 ease-in-out;
+    @apply bg-canvas text-fg font-sans transition-colors duration-200 ease-in-out;
   }
 
-  .dark body {
-    @apply bg-dark-primary text-gray-100;
+  ::selection {
+    @apply bg-accent/25;
+  }
+
+  :focus-visible {
+    outline: 2px solid rgb(var(--color-accent));
+    outline-offset: 2px;
+  }
+
+  * {
+    scrollbar-color: rgb(var(--color-line-strong)) transparent;
+  }
+}
+
+/* Motion (7.2): short and quiet; nothing moves when the system asks for reduced motion.
+   gq-enter fades an element in when it appears (also when it is shown again after
+   display: none). Opacity only, so nothing shifts while it runs. */
+@layer utilities {
+  .gq-enter {
+    animation: gq-fade-in 160ms ease-out;
+  }
+}
+
+/* Not while the page opens (index.html): what it shows first just appears. Also the
+   breakpoint ones (max-lg:gq-enter). A fade of no length, not none: when the class goes, a
+   fade that has had its time stays over, where a new animation name would run it again. */
+.gq-opening .gq-enter,
+.gq-opening [class*='gq-enter'] {
+  animation-duration: 0s;
+}
+
+/* From all but nothing: Chrome counts nothing painted at opacity 0 as content, so a page
+   that is all fading in (sign in) would have no first contentful paint at all. */
+@keyframes gq-fade-in {
+  from {
+    opacity: 0.01;
+  }
+}
+
+/* Menus: a quick fade in and out. */
+.gq-menu-enter-active {
+  transition: opacity 120ms ease-out;
+}
+.gq-menu-leave-active {
+  transition: opacity 75ms ease-in;
+}
+.gq-menu-enter-from,
+.gq-menu-leave-to {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gq-enter {
+    animation: none;
+  }
+  .gq-menu-enter-active,
+  .gq-menu-leave-active {
+    transition: none;
+  }
+}
+
+/* Reduced motion, everywhere (7.3): no transitions, no running animations (a spinner
+   stands still; the text next to it says what is going on), no smooth scrolling. The map
+   jumps instead of flying by itself (MapLibre reads the same setting). */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* On a phone the tab bar stays at the bottom: what gets the focus scrolls clear of it. */
+@media (max-width: 767.98px) {
+  html {
+    scroll-padding-bottom: 5rem;
   }
 }

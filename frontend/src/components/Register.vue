@@ -1,76 +1,122 @@
 <script setup>
-  import { ref } from 'vue';
+  import { nextTick, reactive, ref } from 'vue';
   import { useRouter } from 'vue-router';
+  import { useI18n } from 'vue-i18n';
+  import { Lock, Mail } from '@lucide/vue';
+  import { api, authToken } from '@/api/client';
+  import AuthLayout from './auth/AuthLayout.vue';
+  import {
+    PASSWORD_MIN,
+    authText,
+    checkEmail,
+    checkPassword,
+    describeAuthError,
+  } from './auth/authForm';
+  import BaseAlert from './ui/BaseAlert.vue';
+  import BaseButton from './ui/BaseButton.vue';
+  import BaseInput from './ui/BaseInput.vue';
+  import BasePasswordInput from './ui/BasePasswordInput.vue';
 
-  const baseURL = import.meta.env.VITE_API_URL || '/api';
+  const emit = defineEmits(['authenticated']);
+  const router = useRouter();
+  const { t, te } = useI18n();
+  const say = (message) => authText(t, te, message);
 
   const email = ref('');
   const password = ref('');
-  const router = useRouter();
+  const loading = ref(false);
+  const errors = reactive({ email: '', password: '' });
+  const formError = ref('');
 
-  async function register() {
+  const fieldIds = { email: 'register-email', password: 'register-password' };
+
+  async function focusField(name) {
+    await nextTick();
+    document.getElementById(fieldIds[name])?.focus();
+  }
+
+  async function createAccount() {
+    formError.value = '';
+    errors.email = checkEmail(email.value);
+    errors.password = checkPassword(password.value, { newPassword: true });
+    if (errors.email || errors.password) {
+      focusField(errors.email ? 'email' : 'password');
+      return;
+    }
+
+    loading.value = true;
     try {
-      const res = await fetch(`${baseURL}/auth/register`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: email.value, password: password.value }),
-      });
-      const data = await res.json();
-      if (res.ok) {
-        alert('Registration successful, please log in now.');
-        await router.push('/login');
-      } else {
-        alert(data.error);
-      }
+      await api.register(email.value.trim(), password.value);
     } catch (err) {
-      alert(err.message);
+      const { field, message } = describeAuthError(err);
+      if (field) errors[field] = message;
+      else formError.value = message;
+      focusField(field || 'email');
+      loading.value = false;
+      return;
+    }
+
+    // The account exists: sign it in straight away. If that fails (for example the
+    // sign-in rate limit), the sign-in page takes over with a note.
+    try {
+      const data = await api.login(email.value.trim(), password.value);
+      authToken.set(data.token, { persist: true });
+      emit('authenticated');
+      await router.push('/');
+    } catch {
+      await router.push({ path: '/login', query: { registered: '1' } });
+    } finally {
+      loading.value = false;
     }
   }
 </script>
 
 <template>
-  <div class="p-4 max-w-md mx-auto dark:bg-dark-primary">
-    <h1 class="text-xl font-bold mb-4 dark:text-white">Sign up</h1>
-    <form @submit.prevent="register">
-      <input
+  <AuthLayout>
+    <form class="flex flex-col gap-4" novalidate @submit.prevent="createAccount">
+      <div>
+        <h1 class="text-2xl font-semibold tracking-tight text-fg">
+          {{ t('auth.register.title') }}
+        </h1>
+        <p class="mt-1.5 text-muted">{{ t('auth.register.lead') }}</p>
+      </div>
+
+      <BaseAlert v-if="formError" tone="danger">{{ say(formError) }}</BaseAlert>
+
+      <BaseInput
+        :id="fieldIds.email"
         v-model="email"
         type="email"
-        placeholder="Email"
-        class="input mb-2 w-full dark:bg-dark-secondary dark:border-gray-700 dark:text-white"
+        :label="t('auth.email')"
+        size="lg"
+        :icon="Mail"
+        autocomplete="email"
+        required
+        :error="say(errors.email)"
+        @update:model-value="errors.email = ''"
       />
-      <input
+      <BasePasswordInput
+        :id="fieldIds.password"
         v-model="password"
-        type="password"
-        placeholder="Password"
-        class="input mb-2 w-full dark:bg-dark-secondary dark:border-gray-700 dark:text-white"
+        :label="t('auth.password')"
+        size="lg"
+        :icon="Lock"
+        autocomplete="new-password"
+        required
+        :hint="t('auth.register.hint', { min: PASSWORD_MIN })"
+        :error="say(errors.password)"
+        @update:model-value="errors.password = ''"
       />
-      <button
-        type="submit"
-        class="btn btn-green w-full dark:bg-dark-accent dark:hover:bg-indigo-700"
-      >
-        Sign up
-      </button>
+
+      <BaseButton type="submit" size="lg" block :loading="loading">
+        {{ t('auth.register.submit') }}
+      </BaseButton>
+      <p class="text-center text-sm text-muted">
+        {{ t('auth.register.haveAccount') }}
+        <router-link to="/login" class="font-medium text-accent hover:text-accent-hover">
+          {{ t('auth.register.signIn') }}
+        </router-link>
+      </p>
     </form>
-    <div class="mt-4 dark:text-gray-300">
-      <router-link to="/login" class="dark:text-indigo-300 dark:hover:text-indigo-200"
-        >Already have an account? Log in!
-      </router-link>
-    </div>
-  </div>
+  </AuthLayout>
 </template>
-
-<style scoped>
-  .input {
-    border: 1px solid #ccc;
-    padding: 8px;
-    border-radius: 6px;
-  }
-
-  .btn {
-    padding: 8px 12px;
-    border: none;
-    border-radius: 6px;
-    background-color: #3490dc;
-    color: white;
-  }
-</style>

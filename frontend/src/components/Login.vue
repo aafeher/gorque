@@ -1,78 +1,119 @@
 <script setup>
-  import { ref } from 'vue';
-  import { useRouter } from 'vue-router';
+  import { computed, nextTick, reactive, ref } from 'vue';
+  import { useRoute, useRouter } from 'vue-router';
+  import { useI18n } from 'vue-i18n';
+  import { Lock, Mail } from '@lucide/vue';
+  import { api, authToken } from '@/api/client';
+  import { safeRedirect } from '@/api/session';
+  import AuthLayout from './auth/AuthLayout.vue';
+  import { authText, checkEmail, checkPassword, describeAuthError } from './auth/authForm';
+  import BaseAlert from './ui/BaseAlert.vue';
+  import BaseButton from './ui/BaseButton.vue';
+  import BaseCheckbox from './ui/BaseCheckbox.vue';
+  import BaseInput from './ui/BaseInput.vue';
+  import BasePasswordInput from './ui/BasePasswordInput.vue';
 
-  const baseURL = import.meta.env.VITE_API_URL || '/api';
+  const emit = defineEmits(['authenticated']);
+  const router = useRouter();
+  const route = useRoute();
+  const { t, te } = useI18n();
+  const say = (message) => authText(t, te, message);
 
   const email = ref('');
   const password = ref('');
-  const router = useRouter();
-  const emit = defineEmits(['authenticated']);
+  const keepSignedIn = ref(true);
+  const loading = ref(false);
+  const errors = reactive({ email: '', password: '' });
+  const formError = ref('');
+  // Set by the sign-up page when it could not sign the new account in by itself.
+  const registered = computed(() => route.query.registered === '1');
+  // Set by the app when the session ran out.
+  const expired = computed(() => route.query.expired === '1');
 
-  async function login() {
+  const fieldIds = { email: 'login-email', password: 'login-password' };
+
+  async function focusField(name) {
+    await nextTick();
+    document.getElementById(fieldIds[name])?.focus();
+  }
+
+  async function signIn() {
+    formError.value = '';
+    errors.email = checkEmail(email.value);
+    errors.password = checkPassword(password.value);
+    if (errors.email || errors.password) {
+      focusField(errors.email ? 'email' : 'password');
+      return;
+    }
+
+    loading.value = true;
     try {
-      const res = await fetch(`${baseURL}/auth/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: email.value, password: password.value }),
-      });
-      const data = await res.json();
-      if (res.ok) {
-        localStorage.setItem('token', data.token);
-        emit('authenticated');
-        await router.push('/');
-      } else {
-        alert(data.error);
-      }
+      const data = await api.login(email.value.trim(), password.value);
+      authToken.set(data.token, { persist: keepSignedIn.value });
+      emit('authenticated');
+      // Back to the page the session ended on, or the one a link led to.
+      await router.push(safeRedirect(route.query.redirect) || '/');
     } catch (err) {
-      alert(err.message);
+      const { field, message } = describeAuthError(err);
+      if (field) errors[field] = message;
+      else formError.value = message;
+      focusField(field || 'password');
+    } finally {
+      loading.value = false;
     }
   }
 </script>
 
 <template>
-  <div class="p-4 max-w-md mx-auto dark:bg-dark-primary">
-    <h1 class="text-xl font-bold mb-4 dark:text-white">Login</h1>
-    <form @submit.prevent="login">
-      <input
+  <AuthLayout>
+    <form class="flex flex-col gap-4" novalidate @submit.prevent="signIn">
+      <div>
+        <h1 class="text-2xl font-semibold tracking-tight text-fg">{{ t('auth.signIn.title') }}</h1>
+        <p class="mt-1.5 text-muted">{{ t('auth.signIn.lead') }}</p>
+      </div>
+
+      <BaseAlert v-if="formError" tone="danger">{{ say(formError) }}</BaseAlert>
+      <BaseAlert v-else-if="registered" tone="success">
+        {{ t('auth.signIn.registered') }}
+      </BaseAlert>
+      <BaseAlert v-else-if="expired" tone="info" data-expired>
+        {{ t('auth.signIn.expired') }}
+      </BaseAlert>
+
+      <BaseInput
+        :id="fieldIds.email"
         v-model="email"
         type="email"
-        placeholder="Email"
-        class="input mb-2 w-full dark:bg-dark-secondary dark:border-gray-700 dark:text-white"
+        :label="t('auth.email')"
+        size="lg"
+        :icon="Mail"
+        autocomplete="email"
+        required
+        :error="say(errors.email)"
+        @update:model-value="errors.email = ''"
       />
-      <input
+      <BasePasswordInput
+        :id="fieldIds.password"
         v-model="password"
-        type="password"
-        placeholder="Password"
-        class="input mb-2 w-full dark:bg-dark-secondary dark:border-gray-700 dark:text-white"
+        :label="t('auth.password')"
+        size="lg"
+        :icon="Lock"
+        autocomplete="current-password"
+        required
+        :error="say(errors.password)"
+        @update:model-value="errors.password = ''"
       />
-      <button
-        type="submit"
-        class="btn btn-blue w-full dark:bg-dark-accent dark:hover:bg-indigo-700"
-      >
-        Login
-      </button>
+      <BaseCheckbox v-model="keepSignedIn">{{ t('auth.signIn.keep') }}</BaseCheckbox>
+
+      <BaseButton type="submit" size="lg" block :loading="loading">
+        {{ t('auth.signIn.submit') }}
+      </BaseButton>
+      <p class="text-center text-sm text-muted">
+        {{ t('auth.signIn.noAccount') }}
+        <router-link to="/register" class="font-medium text-accent hover:text-accent-hover">
+          {{ t('auth.signIn.create') }}
+        </router-link>
+      </p>
     </form>
-    <div class="mt-4 dark:text-gray-300">
-      <router-link to="/register" class="dark:text-indigo-300 dark:hover:text-indigo-200"
-        >Don't have an account yet? Sign up!
-      </router-link>
-    </div>
-  </div>
+  </AuthLayout>
 </template>
-
-<style scoped>
-  .input {
-    border: 1px solid #ccc;
-    padding: 8px;
-    border-radius: 6px;
-  }
-
-  .btn {
-    padding: 8px 12px;
-    border: none;
-    border-radius: 6px;
-    background-color: #3490dc;
-    color: white;
-  }
-</style>

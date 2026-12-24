@@ -4,22 +4,28 @@
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>gorque</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <meta name="description" content="Self-hosted telemetry for the Torque Pro app: every drive logged, on the map in speed colours, replayed, charted and compared."/>
   <script>
-      tailwind.config = {
-          darkMode: 'class',
-          theme: {
-              extend: {
-                  colors: {
-                      dark: {
-                          primary: '#1E293B',
-                          secondary: '#334155',
-                          accent: '#4F46E5',
-                      },
-                  },
-              },
-          },
-      };
+    // Apply the theme before the first paint, so the page never flashes the wrong one.
+    // Same rules as src/composables/useTheme.js: light, dark or system; dark when nothing
+    // is stored; the old darkMode switch still counts until the app moves it to 'theme'.
+    (function () {
+      var mode = localStorage.getItem('theme');
+      if (!mode) mode = { true: 'dark', false: 'light' }[localStorage.getItem('darkMode')];
+      if (mode === 'system') mode = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      document.documentElement.classList.toggle('dark', mode !== 'light');
+    })();
+    // The page as it opens just appears; the fades (gq-enter) are for what changes after, from
+    // the first click or key on (13.2b). A fade on what opens holds back its largest paint.
+    // (A click of its own too: what a screen reader sends.)
+    (function () {
+      var root = document.documentElement;
+      root.classList.add('gq-opening');
+      var opened = function () { root.classList.remove('gq-opening'); };
+      ['pointerdown', 'keydown', 'click', 'popstate'].forEach(function (type) {
+        addEventListener(type, opened, { once: true, capture: true });
+      });
+    })();
   </script>
 </head>
 <body>

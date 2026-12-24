@@ -1,7 +1,39 @@
 <script setup>
-  import { computed, watch, onMounted, ref } from 'vue';
-  import VueApexCharts from 'vue3-apexcharts';
+  // The route's charts (R9b): a header with the layout menu and "Add chart", the picked
+  // stretch, then the layout's charts, each a box with its metrics' chips over its plot, and
+  // a zone to drop a metric on for a chart of its own. A metric moves by drag (a long press
+  // on a phone) or from its chip's menu; a chart by its grip, the arrow keys on it, or its ⋯
+  // menu on a phone. Every change is kept as the custom layout (layoutStore).
+  import { computed, nextTick, ref, watch } from 'vue';
+  import { useI18n } from 'vue-i18n';
+  import { ChartLine, Move, Plus } from '@lucide/vue';
   import { useChartStore } from '@/stores/chartStore';
+  import { useLayoutStore } from '@/stores/layoutStore';
+  import { useToastStore } from '@/stores/toastStore';
+  import { useTheme } from '@/composables/useTheme';
+  import { useMediaQuery } from '@/composables/useMediaQuery';
+  import { useCursorStore } from '@/stores/cursorStore';
+  import { useRangeStore } from '@/stores/rangeStore';
+  import LayoutPanel from './charts/LayoutPanel.vue';
+  import LayoutMenu from './charts/LayoutMenu.vue';
+  import RangeBar from './charts/RangeBar.vue';
+  import ChartPlaceholder from './charts/ChartPlaceholder.vue';
+  import BaseAlert from './ui/BaseAlert.vue';
+  import BaseEmptyState from './ui/BaseEmptyState.vue';
+  import { readChartPalette } from './charts/chartTheme';
+  import { useLayoutDrag } from './charts/layoutDrag';
+  import {
+    MAX_METRICS,
+    addPanel,
+    moveMetric,
+    movePanel,
+    refusal,
+    removeMetric,
+    removePanel,
+    sameLayout,
+    splitOff,
+    splitPanel,
+  } from './charts/layouts';
 
   const props = defineProps({
     selectedDeviceId: {
@@ -9,332 +41,383 @@
       required: false,
       default: '',
     },
+    // Session ids come from the API as strings ("1750502659999").
     selectedSessionId: {
-      type: Number,
-      required: false,
-      default: null,
-    },
-    chartId: {
-      type: Number,
+      type: [String, Number],
       required: false,
       default: null,
     },
   });
 
+  const { t } = useI18n();
   const chartStore = useChartStore();
-  const isReady = ref(false);
+  const layout = useLayoutStore();
+  const toasts = useToastStore();
+  const theme = useTheme();
+  const cursor = useCursorStore();
+  const rangeStore = useRangeStore();
+  // A phone's width: the chips' header in one row with a ⋯ menu (R11).
+  const compact = useMediaQuery('(max-width: 639px)');
+  // A finger: the drop zone says to long-press.
+  const coarse = useMediaQuery('(pointer: coarse)');
 
-  async function loadData() {
-    if (props.selectedDeviceId && props.selectedSessionId) {
-      try {
-        await chartStore.fetchChartData(props.selectedDeviceId, props.selectedSessionId);
-        isReady.value = true;
-      } catch (error) {
-        console.error('Error loading data:', error);
-      }
-    }
-  }
+  // The theme's colours and fonts. Read again after a theme change (also a system one) has
+  // switched the class on <html>, so the new values are in effect.
+  const readPalette = () => ({ ...readChartPalette(), dark: theme.isDark.value });
+  const palette = ref(readPalette());
+  watch(theme.isDark, () => (palette.value = readPalette()), { flush: 'post' });
 
-  // DEBUG: Providing a simple manual configuration example
-  function setupDummyCharts() {
-    chartStore.chartConfigurations = [
-      {
-        id: 1,
-        title: 'Speeds',
-        type: 'line',
-        variables: [
-          { key: 'kd', name: 'Speed (OBD)', unit: 'km/h' },
-          { key: 'kff1001', name: 'Speed (GPS)', unit: 'km/h' },
-          { key: 'kff1237', name: 'GPS vs OBD Speed difference', unit: 'km/h' },
-        ],
-        yAxisTitle: 'Value (km/h)',
-      },
-    ];
-  }
-
-  function getChartOptions(chart) {
-    const isDark = document.documentElement.classList.contains('dark');
-
-    return {
-      chart: {
-        type: chart.type || 'line',
-        height: 350,
-        toolbar: {
-          show: true,
-        },
-        zoom: {
-          enabled: true,
-        },
-        foreColor: isDark ? '#d1d5db' : '#374151',
-      },
-      stroke: {
-        curve: 'smooth',
-        width: 2,
-      },
-      title: {
-        text: chart.title || 'Chart',
-        align: 'center',
-        style: {
-          color: isDark ? '#f3f4f6' : '#111827',
-        },
-      },
-      xaxis: {
-        type: 'datetime',
-        title: {
-          text: 'Time',
-          style: {
-            color: isDark ? '#e5e7eb' : '#1f2937',
-          },
-        },
-        labels: {
-          datetimeUTC: false,
-          format: 'yyyy-MM-dd HH:mm:ss',
-          style: {
-            colors: isDark ? '#d1d5db' : '#4b5563',
-          },
-        },
-      },
-      yaxis: {
-        title: {
-          text: chart.yAxisTitle || 'Value',
-          style: {
-            color: isDark ? '#e5e7eb' : '#1f2937',
-          },
-        },
-        labels: {
-          style: {
-            colors: isDark ? '#d1d5db' : '#4b5563',
-          },
-        },
-      },
-      tooltip: {
-        x: {
-          format: 'yyyy-MM-dd HH:mm:ss',
-        },
-        theme: isDark ? 'dark' : 'light',
-      },
-      legend: {
-        position: 'top',
-        labels: {
-          colors: isDark ? '#e5e7eb' : '#1f2937',
-        },
-      },
-      dataLabels: {
-        enabled: false,
-      },
-      grid: {
-        borderColor: isDark ? '#374151' : '#e5e7eb',
-      },
-      theme: {
-        mode: isDark ? 'dark' : 'light',
-      },
-    };
-  }
-
-  const chartOptions = computed(() => {
-    const isDark = document.documentElement.classList.contains('dark');
-
-    return {
-      chart: {
-        type: 'line',
-        height: 350,
-        toolbar: {
-          show: true,
-        },
-        zoom: {
-          enabled: true,
-        },
-        foreColor: isDark ? '#d1d5db' : '#374151',
-      },
-      stroke: {
-        curve: 'smooth',
-        width: 2,
-      },
-      title: {
-        text: 'Speeds',
-        align: 'center',
-        style: {
-          color: isDark ? '#f3f4f6' : '#111827',
-        },
-      },
-      xaxis: {
-        type: 'datetime',
-        title: {
-          text: 'Time',
-          style: {
-            color: isDark ? '#e5e7eb' : '#1f2937',
-          },
-        },
-        labels: {
-          datetimeUTC: false,
-          format: 'yyyy-MM-dd HH:mm:ss',
-          style: {
-            colors: isDark ? '#d1d5db' : '#4b5563',
-          },
-        },
-      },
-      yaxis: {
-        title: {
-          text: 'Value (km/h)',
-          style: {
-            color: isDark ? '#e5e7eb' : '#1f2937',
-          },
-        },
-        labels: {
-          style: {
-            colors: isDark ? '#d1d5db' : '#4b5563',
-          },
-        },
-      },
-      tooltip: {
-        x: {
-          format: 'yyyy-MM-dd HH:mm:ss',
-        },
-        theme: isDark ? 'dark' : 'light',
-      },
-      legend: {
-        position: 'top',
-        labels: {
-          colors: isDark ? '#e5e7eb' : '#1f2937',
-        },
-      },
-      dataLabels: {
-        enabled: false,
-      },
-      grid: {
-        borderColor: isDark ? '#374151' : '#e5e7eb',
-      },
-      theme: {
-        mode: isDark ? 'dark' : 'light',
-      },
-    };
+  // loading: each chart's frame, until the route's fields are known; then each chart says
+  // how far its own readings are (R14). error: the page says why (RouteLoadError), the
+  // charts just wait; empty: a route without records.
+  const state = computed(() => {
+    const asked =
+      chartStore.currentDeviceId === props.selectedDeviceId &&
+      chartStore.currentSessionId === props.selectedSessionId;
+    if (chartStore.loading || chartStore.configLoading) return 'loading';
+    if (chartStore.error) return 'error';
+    if (!asked || !chartStore.initialized) return 'loading';
+    return chartStore.presentKeys.size ? 'ready' : 'empty';
   });
-
-  watch(
-    () => document.documentElement.classList.contains('dark'),
-    () => {
-      chartOptions.value = { ...chartOptions.value };
-    }
+  const ready = computed(() => state.value === 'ready');
+  // Without the server's list of metrics the ready-made layouts still work, and the page
+  // says why "+ metric" offers so few.
+  const configFailed = computed(
+    () => !!chartStore.configError && !chartStore.configLoaded && !chartStore.configLoading
   );
 
   watch(
     () => [props.selectedDeviceId, props.selectedSessionId],
-    async () => {
-      isReady.value = false;
-      if (props.selectedDeviceId && props.selectedSessionId) {
-        await loadData();
-      }
+    ([deviceId, sessionId]) => {
+      // A moment or a stretch of the route left behind means nothing on the next one; a new
+      // route opens with the default layout.
+      cursor.hide();
+      rangeStore.clear();
+      layout.openRoute();
+      if (deviceId && sessionId) chartStore.fetchChartData(deviceId, sessionId);
     },
     { immediate: true }
   );
 
-  onMounted(async () => {
-    if (props.selectedDeviceId && props.selectedSessionId) {
-      await loadData();
+  const panels = computed(() => chartStore.panelSeries);
+  const unitOf = chartStore.unitOf;
+  const nameOf = (key) => chartStore.metricOf(key).name;
+
+  // Said to screen readers after a change: a polite live region, emptied first so the same
+  // words twice are said twice.
+  const spoken = ref('');
+  function say(words) {
+    spoken.value = '';
+    nextTick(() => (spoken.value = words));
+  }
+
+  // After a change made from a menu or a button the focus goes where the thing went.
+  function focusLater(selector) {
+    nextTick(() => document.querySelector(selector)?.focus());
+  }
+  const chipButton = (key) => `[data-chip="${key}"] [aria-haspopup="menu"]`;
+  const placeOf = (key) => layout.panels.findIndex((panel) => panel.metrics.includes(key)) + 1;
+
+  /**
+   * A change from layouts.js, shown at once and kept as the custom layout. The first change of
+   * a ready-made layout says it became the custom one (with Undo); toast: other words for that.
+   */
+  function commit(next, { toast } = {}) {
+    if (!next || sameLayout(next, layout.panels)) return false;
+    const done = layout.change(next);
+    if (!done) return false;
+    const message =
+      toast ||
+      (done.before.current !== 'custom' && (done.replaced ? 'chart.savedReplaced' : 'chart.saved'));
+    if (message) {
+      toasts.show({
+        id: 'chart-layout',
+        tone: 'success',
+        message,
+        action: { label: 'common.undo', run: () => layout.restore(done.before) },
+      });
     }
+    return true;
+  }
+
+  function moveTo(key, to, index, words = 'chart.moved') {
+    if (!commit(moveMetric(layout.panels, key, to, unitOf, index))) return false;
+    say(t(words, { name: nameOf(key), n: placeOf(key) }));
+    return true;
+  }
+  function ownChart(key, index) {
+    if (!commit(splitOff(layout.panels, key, index))) return false;
+    say(t('chart.movedOwn', { name: nameOf(key), n: placeOf(key) }));
+    return true;
+  }
+  function takeOff(key) {
+    const p = layout.panels.findIndex((panel) => panel.metrics.includes(key));
+    const at = layout.panels[p];
+    const i = at.metrics.indexOf(key);
+    const beside = at.metrics[i + 1] || at.metrics[i - 1];
+    if (!commit(removeMetric(layout.panels, key))) return;
+    say(t('chart.removed', { name: nameOf(key) }));
+    // The focus to the chip beside it; with none left the chart has gone, so to the next
+    // chart's "+ metric" (or "Add chart").
+    const next = layout.panels[p] || layout.panels[p - 1];
+    focusLater(
+      beside
+        ? chipButton(beside)
+        : next
+          ? `[data-layout-panel="${next.id}"] [data-add-metric]`
+          : '[data-add-chart]'
+    );
+  }
+  function addTo(id, key) {
+    if (moveTo(key, id, undefined, 'chart.added')) focusLater(chipButton(key));
+  }
+  function split(id) {
+    const at = layout.panels.find((panel) => panel.id === id);
+    const first = at?.metrics[0];
+    if (!commit(splitPanel(layout.panels, id))) return;
+    say(t('chart.splitDone', { count: at.metrics.length }));
+    focusLater(chipButton(first));
+  }
+  function removeChart(id) {
+    const i = layout.panels.findIndex((panel) => panel.id === id);
+    if (!commit(removePanel(layout.panels, id), { toast: 'chart.removedChart' })) return;
+    const next = layout.panels[i] || layout.panels[i - 1];
+    focusLater(next ? `[data-layout-panel="${next.id}"] [data-add-metric]` : '[data-add-chart]');
+  }
+  function shift(id, step) {
+    const from = layout.panels.findIndex((panel) => panel.id === id);
+    if (!commit(movePanel(layout.panels, id, from + step))) return;
+    const to = layout.panels.findIndex((panel) => panel.id === id);
+    say(t('chart.panelMoved', { n: to + 1, count: layout.panels.length }));
+    // The grip (or the ⋯ menu) keeps the focus, in the chart's new place.
+    focusLater(
+      `[data-layout-panel="${id}"] ${compact.value ? '[data-chart-menu]' : '[data-grip]'}`
+    );
+  }
+  // A chart as a table or as a plot (11.5). From the phone's ⋯ menu the menu closes: the
+  // focus back on it, and the change said.
+  function showTable(id, on) {
+    layout.showTable(id, on);
+    if (!compact.value) return;
+    const n = layout.panels.findIndex((panel) => panel.id === id) + 1;
+    say(t(on ? 'chart.tableOn' : 'chart.tableOff', { n }));
+    focusLater(`[data-layout-panel="${id}"] [data-chart-menu]`);
+  }
+
+  // "Add chart": an empty chart at the bottom, its "+ metric" open.
+  const panelRefs = {};
+  function addChart() {
+    if (!commit(addPanel(layout.panels))) return;
+    const added = layout.panels[layout.panels.length - 1];
+    say(t('chart.chartAdded', { n: layout.panels.length }));
+    nextTick(() => panelRefs[added.id]?.openPicker());
+  }
+
+  // Dragging: what lies under the pointer.
+  function targetAt(drag, x, y) {
+    const el = document.elementFromPoint(x, y);
+    if (drag.kind === 'panel') {
+      const boxes = [...document.querySelectorAll('[data-layout-panel]')];
+      let index = boxes.length;
+      for (let i = 0; i < boxes.length; i++) {
+        const box = boxes[i].getBoundingClientRect();
+        if (y < box.top + box.height / 2) {
+          index = i;
+          break;
+        }
+      }
+      return { kind: 'place', index };
+    }
+    if (el?.closest('[data-drop-own]')) return { kind: 'own' };
+    const box = el?.closest('[data-layout-panel]');
+    if (!box) return null;
+    const id = box.dataset.layoutPanel;
+    const panel = layout.panels.find((p) => p.id === id);
+    if (!panel) return null;
+    // Before the first chip right of the pointer in its row, or in a row below it; after the
+    // last one from anywhere else in the box.
+    const chips = [...box.querySelectorAll('[data-chip]')].filter(
+      (chip) => chip.dataset.chip !== drag.key
+    );
+    let index = chips.length;
+    for (let i = 0; i < chips.length; i++) {
+      const r = chips[i].getBoundingClientRect();
+      if (y < r.top || (y <= r.bottom && x < r.left + r.width / 2)) {
+        index = i;
+        break;
+      }
+    }
+    return {
+      kind: 'panel',
+      id,
+      index,
+      before: chips[index]?.dataset.chip ?? null,
+      last: chips[chips.length - 1]?.dataset.chip ?? null,
+      refused: refusal(panel, drag.key, unitOf),
+    };
+  }
+  function onDrop(item, target) {
+    if (item.kind === 'panel') {
+      const from = layout.panels.findIndex((panel) => panel.id === item.id);
+      const to = target.index > from ? target.index - 1 : target.index;
+      if (commit(movePanel(layout.panels, item.id, to))) {
+        say(t('chart.panelMoved', { n: to + 1, count: layout.panels.length }));
+      }
+    } else if (target.kind === 'own') {
+      ownChart(item.key, layout.panels.length);
+    } else {
+      moveTo(item.key, target.id, target.index);
+    }
+  }
+  const drag = useLayoutDrag({ targetAt, onDrop });
+
+  // What the dragged thing says beside the pointer: where it would go, or why not.
+  const ghostNote = computed(() => {
+    const target = drag.state.target;
+    if (!target) return '';
+    if (target.kind === 'own') return t('chart.ownChart');
+    if (target.kind !== 'panel') return '';
+    if (target.refused === 'full') return t('chart.full', { n: MAX_METRICS });
+    if (target.refused === 'units') return t('chart.units');
+    const n = layout.panels.findIndex((panel) => panel.id === target.id) + 1;
+    return t('chart.moveTo', { n });
   });
+  const overOwn = computed(() => drag.state.active && drag.state.target?.kind === 'own');
 </script>
 
 <template>
-  <div class="relative w-full">
-    <div
-      v-if="chartStore.loading || chartStore.configLoading"
-      class="absolute inset-0 flex items-center justify-center bg-white dark:bg-gray-800 bg-opacity-80 dark:bg-opacity-80 z-10"
-    >
-      <div class="text-center p-4">
-        <div
-          class="inline-block animate-spin rounded-full h-8 w-8 border-4 border-solid border-green-500 border-r-transparent align-middle"
-        ></div>
-        <p class="mt-2 text-gray-700 dark:text-gray-300">Loading data...</p>
-      </div>
-    </div>
-
-    <div
-      v-else-if="chartStore.error || chartStore.configError"
-      class="absolute inset-0 flex items-center justify-center bg-white dark:bg-gray-800 z-10"
-    >
-      <div class="text-center p-4 text-red-500">
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          class="h-10 w-10 mx-auto text-red-500"
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
+  <div class="w-full" :class="{ 'gq-dragging': drag.state.active }">
+    <div class="mb-3 flex flex-wrap items-center gap-1.5 sm:gap-2">
+      <h2 id="telemetry-title" class="text-[15px] font-semibold text-fg sm:mr-2">
+        {{ t('route.telemetry') }}
+      </h2>
+      <template v-if="state === 'ready' || state === 'loading'">
+        <p v-if="!compact && ready" class="flex items-center gap-1.5 text-xs text-muted">
+          <Move class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          {{ t('chart.hint') }}
+        </p>
+        <div class="flex-1" />
+        <LayoutMenu />
+        <button
+          type="button"
+          class="flex h-8 items-center gap-1.5 rounded px-1.5 text-[13px] font-medium text-accent transition-colors hover:bg-accent/10 disabled:opacity-50 sm:px-2.5"
+          :disabled="!ready"
+          data-add-chart
+          @click="addChart"
         >
-          <path
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            stroke-width="2"
-            d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-          />
-        </svg>
-        <p class="mt-2">{{ chartStore.error || chartStore.configError }}</p>
-      </div>
+          <Plus class="h-4 w-4" aria-hidden="true" />
+          {{ t('chart.addChart') }}
+        </button>
+      </template>
     </div>
 
-    <div
-      v-else-if="!chartStore.initialized || Object.keys(chartStore.chartData).length === 0"
-      class="absolute inset-0 flex items-center justify-center bg-white dark:bg-gray-800 z-10"
-    >
-      <div class="text-center p-4 text-gray-500">
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          class="h-10 w-10 mx-auto text-gray-400"
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
+    <BaseAlert v-if="configFailed && ready" tone="info" class="mb-4" data-config-error>
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span class="min-w-0 flex-1">
+          {{ t('chart.configFailed') }}
+        </span>
+        <button
+          type="button"
+          class="font-medium text-accent hover:underline"
+          @click="chartStore.fetchChartConfigurations()"
         >
-          <path
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            stroke-width="2"
-            d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"
-          />
-        </svg>
-        <p class="mt-2">No data to display</p>
+          {{ t('common.tryAgain') }}
+        </button>
       </div>
+    </BaseAlert>
+
+    <div v-if="state === 'loading'" class="flex flex-col gap-3" aria-busy="true">
+      <ChartPlaceholder v-for="panel in panels" :key="panel.id" :panel="panel" :palette="palette" />
     </div>
+    <BaseEmptyState
+      v-else-if="state !== 'ready'"
+      :icon="ChartLine"
+      class="min-h-[240px]"
+      :title="state === 'error' ? t('chart.notLoaded') : t('chart.empty')"
+      :description="state === 'error' ? t('chart.notLoadedText') : t('chart.emptyText')"
+      :data-chart-state="state"
+    />
 
-    <div
-      v-if="
-        !chartStore.loading &&
-        !chartStore.configLoading &&
-        !chartStore.error &&
-        !chartStore.configError &&
-        chartStore.initialized &&
-        Object.keys(chartStore.chartData).length > 0
-      "
-    >
-      <div v-if="chartStore.chartConfigurations.length > 0">
-        <div v-for="chart in chartStore.allChartSeries" :key="chart.id" class="mb-8 h-[400px]">
-          <VueApexCharts
-            width="100%"
-            height="100%"
-            :type="chart.type"
-            :options="getChartOptions(chart)"
-            :series="chart.series"
-          />
-        </div>
-
-        <div v-if="chartStore.allChartSeries.length === 0" class="text-center p-4 text-gray-500">
-          <p>
-            No charts to display. (configurations available:
-            {{ chartStore.chartConfigurations.length }})
-          </p>
-        </div>
-      </div>
-
-      <div v-else class="h-[400px]">
-        <VueApexCharts
-          width="100%"
-          height="100%"
-          type="line"
-          :options="chartOptions"
-          :series="chartStore.chartSeries"
+    <template v-else>
+      <RangeBar :data="chartStore.summaryData" class="mb-3" />
+      <div class="flex flex-col gap-3" :class="{ 'select-none': drag.state.active }">
+        <LayoutPanel
+          v-for="(panel, i) in panels"
+          :key="panel.id"
+          :ref="(el) => (el ? (panelRefs[panel.id] = el) : delete panelRefs[panel.id])"
+          :panel="panel"
+          :index="i"
+          :count="panels.length"
+          :panels="panels"
+          :available="chartStore.available"
+          :unit-of="unitOf"
+          :palette="palette"
+          :times="chartStore.times"
+          :compact="compact"
+          :table="layout.tables.has(panel.id)"
+          :drag="drag"
+          @table="(on) => showTable(panel.id, on)"
+          @move="(key, to) => moveTo(key, to) && focusLater(chipButton(key))"
+          @own="(key) => ownChart(key) && focusLater(chipButton(key))"
+          @remove-metric="takeOff"
+          @add="(key) => addTo(panel.id, key)"
+          @split="split(panel.id)"
+          @remove="removeChart(panel.id)"
+          @shift="(step) => shift(panel.id, step)"
         />
+        <BaseEmptyState
+          v-if="!panels.length"
+          :icon="ChartLine"
+          class="min-h-[160px] rounded-[5px] border border-dashed border-line"
+          :title="t('chart.noCharts')"
+          :description="t('chart.noChartsText')"
+          data-no-charts
+        />
+        <div
+          v-else
+          class="flex min-h-[44px] items-center justify-center gap-2 rounded-[5px] border border-dashed px-3 py-2 text-center text-[13px] transition-colors"
+          :class="overOwn ? 'border-accent bg-accent/5 text-fg' : 'border-line-strong text-muted'"
+          data-drop-own
+          :data-drop-state="overOwn ? 'ok' : undefined"
+        >
+          <Plus class="h-4 w-4 shrink-0" aria-hidden="true" />
+          {{ coarse ? t('chart.ownTouch') : t('chart.own') }}
+        </div>
       </div>
-    </div>
+    </template>
+
+    <p class="sr-only" aria-live="polite" data-layout-spoken>{{ spoken }}</p>
+
+    <Teleport to="body">
+      <div
+        v-if="drag.state.active"
+        class="pointer-events-none fixed left-0 top-0 z-[90] flex flex-col items-start gap-1"
+        :style="{ transform: `translate(${drag.state.x + 12}px, ${drag.state.y + 14}px)` }"
+        aria-hidden="true"
+        data-drag-ghost
+      >
+        <span
+          class="flex h-8 max-w-[260px] items-center truncate rounded-[3px] border border-accent bg-surface px-2.5 text-[13px] text-fg shadow-lg"
+          >{{ drag.state.label }}</span
+        >
+        <span
+          v-if="ghostNote"
+          class="rounded-[3px] border px-1.5 py-0.5 text-[11px] shadow"
+          :class="
+            drag.state.target?.refused
+              ? 'border-danger bg-surface text-danger'
+              : 'border-accent bg-accent text-accent-fg'
+          "
+          >{{ ghostNote }}</span
+        >
+      </div>
+    </Teleport>
   </div>
 </template>
 
-<style scoped></style>
+<style scoped>
+  /* While a metric or a chart is carried, the readings under the pointer would sit beneath it. */
+  .gq-dragging :deep([data-cursor]) {
+    display: none;
+  }
+</style>

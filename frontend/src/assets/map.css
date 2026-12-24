@@ -1,0 +1,30 @@
+/* The maps (the dashboard's and the compare page's): what MapLibre draws itself (scale,
+   attribution) in the theme's colours. */
+.gq-map {
+  background: rgb(var(--color-map-land));
+  font-family: var(--font-sans);
+}
+.gq-map .maplibregl-ctrl.maplibregl-ctrl-attrib,
+.gq-map .maplibregl-ctrl-attrib.maplibregl-compact {
+  background: rgb(var(--color-surface) / 0.85);
+  color: rgb(var(--color-muted));
+}
+.gq-map .maplibregl-ctrl-attrib a {
+  color: rgb(var(--color-muted));
+}
+.gq-map .maplibregl-ctrl-attrib a:hover {
+  color: rgb(var(--color-fg));
+}
+.gq-map .maplibregl-ctrl-attrib-button {
+  background-color: rgb(var(--color-surface) / 0.85);
+}
+.gq-map .maplibregl-ctrl-scale {
+  background: rgb(var(--color-surface) / 0.8);
+  border-color: rgb(var(--color-muted));
+  color: rgb(var(--color-fg-secondary));
+}
+/* The "i" is a dark SVG: invert it on the dark theme (white ends up near the surface). */
+.dark .gq-map .maplibregl-ctrl-attrib-button {
+  background-color: rgb(255 255 255 / 0.85);
+  filter: invert(0.85);
+}

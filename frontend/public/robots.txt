@@ -1,0 +1,5 @@
+# gorque is self-hosted: only the sign-in and sign-up pages show without an account.
+# To keep a server out of search results altogether, write "Disallow: /" in place of "Allow: /".
+User-agent: *
+Allow: /
+Disallow: /api/
