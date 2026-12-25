@@ -35,7 +35,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN groupadd --gid 1001 gorque && \
     useradd --uid 1001 --gid gorque --shell /bin/bash --create-home gorque
 
-RUN mkdir -p /gorque && \
+# /gorque/sqlite is where the database goes: made here, so a new volume mounted on it is the
+# app user's too, not root's.
+RUN mkdir -p /gorque/sqlite && \
     chown -R gorque:gorque /gorque
 
 WORKDIR /gorque

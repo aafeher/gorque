@@ -15,9 +15,25 @@ func main() {
 	log.SetFlags(log.LstdFlags | log.Lshortfile)
 	log.SetOutput(os.Stdout)
 
+	// The key signs the sign-in tokens: with an empty one, anyone could make a valid token.
+	if len(middlewares.JWTKey) == 0 {
+		log.Fatal("JWT_SECRET_KEY environment variable is not set")
+	}
+
 	models.ConnectDatabase()
 
+	err := newRouter().Run(":8080")
+	if err != nil {
+		return
+	}
+}
+
+// newRouter sets up the routes. CORS runs on the router itself, not on the route groups, so
+// that it also answers the browser's preflight requests: an OPTIONS request matches no route,
+// and a group's middleware never sees it.
+func newRouter() *gin.Engine {
 	r := gin.Default()
+	r.Use(middlewares.CORS())
 
 	r.GET("/health", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{
@@ -26,13 +42,11 @@ func main() {
 	})
 
 	auth := r.Group("/api/auth")
-	auth.Use(middlewares.CORS())
 	auth.Use(middlewares.RateLimitMiddleware(5, 5*time.Minute, 5*time.Minute))
 	auth.POST("/register", handlers.Register)
 	auth.POST("/login", handlers.Login)
 
 	api := r.Group("/api")
-	api.Use(middlewares.CORS())
 	api.Use(middlewares.JWTAuthMiddleware)
 	api.GET("/profile", handlers.GetProfile)
 	api.PUT("/profile/name", handlers.UpdateProfileName)
@@ -49,8 +63,5 @@ func main() {
 
 	r.GET("/upload", handlers.Upload)
 
-	err := r.Run(":8080")
-	if err != nil {
-		return
-	}
+	return r
 }

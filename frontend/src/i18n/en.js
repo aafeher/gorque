@@ -235,7 +235,7 @@ export default {
     troubleshoot: 'Troubleshooting uploads',
     tips: {
       reach:
-        'Your phone has to reach the Webserver URL. Open it in the phone’s browser: any answer, even one about missing parameters, means it can.',
+        'The device that runs Torque Pro has to reach the Webserver URL. Open it in that device’s browser: any answer, even one about missing parameters, means it can.',
       email: 'The User Email address has to be the one you sign in with, exactly.',
       logging:
         'Torque Pro uploads while it logs, so it has to be connected to the car’s OBD adapter.',
@@ -289,7 +289,7 @@ export default {
       none: 'No upload yet. The first one adds its vehicle to this account.',
       failed: "Couldn't check for uploads.",
       localUrl:
-        'This address only works on this computer. Torque Pro needs one your phone can reach, such as the server’s name or its address on your network.',
+        'This address only works on this computer. Torque Pro needs one that its device can reach, such as the server’s name or its address on your network.',
     },
   },
   // The vehicles page (10.1).
