@@ -229,7 +229,7 @@ export default {
     troubleshoot: 'Ha nem jön feltöltés',
     tips: {
       reach:
-        'A telefonodnak el kell érnie a Webserver URL-t. Nyisd meg a telefon böngészőjében: ha bármilyen válasz jön, akár hiányzó paraméterekről, akkor eléri.',
+        'A Torque Pro-t futtató eszköznek el kell érnie a Webserver URL-t. Nyisd meg az eszköz böngészőjében: ha bármilyen válasz jön, akár hiányzó paraméterekről, akkor eléri.',
       email: 'A User Email address pontosan az legyen, amellyel bejelentkezel.',
       logging:
         'A Torque Pro naplózás közben tölt fel, ezért csatlakoznia kell az autó OBD-adapteréhez.',
@@ -285,7 +285,7 @@ export default {
       none: 'Még nem volt feltöltés. Az első felveszi a járművét ebbe a fiókba.',
       failed: 'Nem sikerült ellenőrizni a feltöltéseket.',
       localUrl:
-        'Ez a cím csak ezen a gépen működik. A Torque Pro-nak olyan kell, amelyet a telefonod elér, például a szerver neve vagy a hálózati címe.',
+        'Ez a cím csak ezen a gépen működik. A Torque Pro-nak olyan kell, amelyet az eszköze elér, például a szerver neve vagy a hálózati címe.',
     },
   },
   vehicles: {

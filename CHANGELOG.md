@@ -19,6 +19,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A README in English and Hungarian: what gorque is, what it needs, how to install it and how to use it.
 - `CORS_ORIGINS` takes a comma-separated list of origins.
 
+### Changed
+
+- The Torque hints in the first-run guide and on the settings page speak of the device that runs Torque Pro, not of a phone: it may be a tablet or a head unit too.
+
 ### Fixed
 
 - The Torque upload address that the settings page shows works without a reverse proxy. Before, the frontend answered `/upload` with the app's page.
