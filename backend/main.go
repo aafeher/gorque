@@ -15,6 +15,11 @@ func main() {
 	log.SetFlags(log.LstdFlags | log.Lshortfile)
 	log.SetOutput(os.Stdout)
 
+	// The key signs the sign-in tokens: with an empty one, anyone could make a valid token.
+	if len(middlewares.JWTKey) == 0 {
+		log.Fatal("JWT_SECRET_KEY environment variable is not set")
+	}
+
 	models.ConnectDatabase()
 
 	err := newRouter().Run(":8080")
