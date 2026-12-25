@@ -17,7 +17,18 @@ func main() {
 
 	models.ConnectDatabase()
 
+	err := newRouter().Run(":8080")
+	if err != nil {
+		return
+	}
+}
+
+// newRouter sets up the routes. CORS runs on the router itself, not on the route groups, so
+// that it also answers the browser's preflight requests: an OPTIONS request matches no route,
+// and a group's middleware never sees it.
+func newRouter() *gin.Engine {
 	r := gin.Default()
+	r.Use(middlewares.CORS())
 
 	r.GET("/health", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{
@@ -26,13 +37,11 @@ func main() {
 	})
 
 	auth := r.Group("/api/auth")
-	auth.Use(middlewares.CORS())
 	auth.Use(middlewares.RateLimitMiddleware(5, 5*time.Minute, 5*time.Minute))
 	auth.POST("/register", handlers.Register)
 	auth.POST("/login", handlers.Login)
 
 	api := r.Group("/api")
-	api.Use(middlewares.CORS())
 	api.Use(middlewares.JWTAuthMiddleware)
 	api.GET("/profile", handlers.GetProfile)
 	api.PUT("/profile/name", handlers.UpdateProfileName)
@@ -49,8 +58,5 @@ func main() {
 
 	r.GET("/upload", handlers.Upload)
 
-	err := r.Run(":8080")
-	if err != nil {
-		return
-	}
+	return r
 }
