@@ -1,0 +1,51 @@
+# gorque from the published images, on one port: the app and the Torque uploads.
+#
+# Put a .env file next to this one with the three secrets (see README.md), then run
+# `docker compose up -d` and open http://<server>:8080.
+
+name: gorque
+
+services:
+  influxdb:
+    image: influxdb:2.7
+    environment:
+      # Used on the first start only, when InfluxDB sets itself up.
+      DOCKER_INFLUXDB_INIT_MODE: setup
+      DOCKER_INFLUXDB_INIT_USERNAME: gorque
+      DOCKER_INFLUXDB_INIT_PASSWORD: ${INFLUX_PASSWORD:?set INFLUX_PASSWORD in .env}
+      DOCKER_INFLUXDB_INIT_ORG: gorque
+      DOCKER_INFLUXDB_INIT_BUCKET: torque
+      DOCKER_INFLUXDB_INIT_ADMIN_TOKEN: ${INFLUX_TOKEN:?set INFLUX_TOKEN in .env}
+    volumes:
+      - influxdb:/var/lib/influxdb2
+    restart: unless-stopped
+
+  backend:
+    image: ghcr.io/aafeher/gorque/backend:${GORQUE_VERSION:-0.2}
+    depends_on:
+      - influxdb
+    environment:
+      ENV: production
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?set JWT_SECRET_KEY in .env}
+      DATABASE_SQLITE_URL: /gorque/sqlite/gorque.db
+      INFLUX_URL: http://influxdb:8086
+      INFLUX_TOKEN: ${INFLUX_TOKEN}
+      INFLUX_ORG: gorque
+      INFLUX_BUCKET: torque
+      # Only for another site that calls the API: the app itself needs none.
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+    volumes:
+      - sqlite:/gorque/sqlite
+    restart: unless-stopped
+
+  frontend:
+    image: ghcr.io/aafeher/gorque/frontend:${GORQUE_VERSION:-0.2}
+    depends_on:
+      - backend
+    ports:
+      - "${GORQUE_PORT:-8080}:80"
+    restart: unless-stopped
+
+volumes:
+  influxdb:
+  sqlite:
