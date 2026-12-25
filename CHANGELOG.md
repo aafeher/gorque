@@ -6,6 +6,31 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-25
+
+### Upgrading
+
+- **`JWT_SECRET_KEY` is required.** The backend no longer starts without it, so set it before you upgrade. Changing it signs everyone out.
+- **Torque can upload through the app's own port.** The frontend image now sends `/upload` to the backend, so a reverse proxy in front can send every request to the frontend. A proxy that already sends `/upload` to the backend keeps working as it is.
+
+### Added
+
+- `docker/docker-compose.yml` runs gorque from the published images, on one port for the app and the Torque uploads. Its secrets come from a `.env` file, and it does not start without them.
+- A README in English and Hungarian: what gorque is, what it needs, how to install it and how to use it.
+- `CORS_ORIGINS` takes a comma-separated list of origins.
+
+### Fixed
+
+- The Torque upload address that the settings page shows works without a reverse proxy. Before, the frontend answered `/upload` with the app's page.
+- The backend answers the browser's CORS preflight requests. Since 0.1.6 they got a 404, so a frontend on another origin, as in the development setup, could not call the API.
+- Outside development, the backend starts with `CORS_ORIGINS` empty: the app calls the API from its own origin, which needs no CORS. Before, it stopped at start.
+- A new volume for the backend's database is writable by the backend. Before, it belonged to root, and the backend could not create the database in it.
+- The development backend image builds again: it installs a delve that works with its Go 1.24.
+
+### Security
+
+- The backend no longer starts with an empty `JWT_SECRET_KEY`. Before, it signed the sign-in tokens with an empty key, so anyone could make a valid one.
+
 ## [0.2.1] - 2026-12-24
 
 ### Changed
@@ -136,7 +161,8 @@ The first version:
 - Sign up and sign in with JWT.
 - A web app with the vehicles, their routes, a map and charts, and a profile page.
 
-[Unreleased]: https://github.com/aafeher/gorque/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/aafeher/gorque/compare/v0.2.2...HEAD
+[0.2.2]: https://github.com/aafeher/gorque/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/aafeher/gorque/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/aafeher/gorque/compare/v0.1.7...v0.2.0
 [0.1.7]: https://github.com/aafeher/gorque/compare/v0.1.6...v0.1.7
