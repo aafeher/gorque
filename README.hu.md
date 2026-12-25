@@ -22,8 +22,8 @@ Go (Gin), Vue 3, InfluxDB 2 és SQLite alapokon.
 ## Előfeltételek
 
 - Szerver Dockerrel és Docker Compose v2-vel, amd64 vagy arm64 architektúrán.
-- Androidos telefon a [Torque Pro](https://play.google.com/store/apps/details?id=org.prowl.torque) alkalmazással, és egy OBD-II adapter (Bluetooth vagy Wi-Fi) az autóba.
-- Olyan szervercím, amelyet a telefon vezetés közben is elér: nyilvános cím vagy VPN a telefonon. Használj HTTPS-t, mert minden feltöltés tartalmazza a fiók email-címét és az autó helyzetét.
+- Androidos eszköz, amelyen fut a [Torque Pro](https://play.google.com/store/apps/details?id=org.prowl.torque), például telefon, tablet vagy fejegység, és egy OBD-II adapter (Bluetooth vagy Wi-Fi) az autóba.
+- Olyan szervercím, amelyet az eszköz vezetés közben is elér: nyilvános cím vagy VPN az eszközön. Használj HTTPS-t, mert minden feltöltés tartalmazza a fiók email-címét és az autó helyzetét.
 - Böngésző, amely eléri a `tiles.openfreemap.org`-ot, ahonnan a térkép csempéi jönnek.
 
 ## Telepítés

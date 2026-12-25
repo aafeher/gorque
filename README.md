@@ -22,8 +22,8 @@ Built with Go (Gin), Vue 3, InfluxDB 2 and SQLite.
 ## Requirements
 
 - A server with Docker and Docker Compose v2, on amd64 or arm64.
-- An Android phone with [Torque Pro](https://play.google.com/store/apps/details?id=org.prowl.torque), and an OBD-II adapter (Bluetooth or Wi-Fi) for the car.
-- A server address that the phone reaches while driving: a public address, or a VPN on the phone. Use HTTPS, as each upload carries the account's email and the car's position.
+- An Android device that runs [Torque Pro](https://play.google.com/store/apps/details?id=org.prowl.torque), such as a phone, a tablet or a head unit, and an OBD-II adapter (Bluetooth or Wi-Fi) for the car.
+- A server address that the device reaches while driving: a public address, or a VPN on the device. Use HTTPS, as each upload carries the account's email and the car's position.
 - A browser that reaches `tiles.openfreemap.org`, where the map tiles come from.
 
 ## Installation
